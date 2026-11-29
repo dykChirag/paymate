@@ -19,8 +19,8 @@ export function loadRootEnv(): void {
   ];
 
   for (const file of candidates) {
-    if (!fs.existsSync(file)) continue;
-    applyEnvFile(fs.readFileSync(file, "utf8"));
+    if (!fs.existsSync(/*turbopackIgnore: true*/ file)) continue;
+    applyEnvFile(fs.readFileSync(/*turbopackIgnore: true*/ file, "utf8"));
   }
 }
 

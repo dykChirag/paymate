@@ -83,7 +83,12 @@ export async function POST(request: Request) {
 
   let emailSent = true;
   try {
-    await sendComplaintReceived(parsed.value.email, parsed.value.fullName, id, investigation.message);
+    await sendComplaintReceived(
+      parsed.value.email,
+      parsed.value.fullName,
+      id,
+      "We received your complaint and sent it to the support desk.",
+    );
   } catch (err) {
     emailSent = false;
     console.error("[complaints] mail", err instanceof Error ? err.message : "send failed");
