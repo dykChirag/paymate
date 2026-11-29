@@ -44,8 +44,12 @@ export default function Intake({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [emailWarning, setEmailWarning] = useState(false);
+  const [receiptNote, setReceiptNote] = useState("");
+  const [readingReceipt, setReadingReceipt] = useState(false);
   const confirmation = useRef<HTMLDialogElement>(null);
   const screenshot = useRef<File | null>(null);
+  const receiptRun = useRef(0);
+  const fromReceipt = useRef({ transactionIdOrUtr: "", orderId: "" });
   const title = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useImperativeHandle(
@@ -112,6 +116,51 @@ export default function Intake({
     },
     [category],
   );
+  function writeReceiptId(name: "transactionIdOrUtr" | "orderId", value: string | null) {
+    const field = form.current?.elements.namedItem(name);
+    if (!(field instanceof HTMLInputElement)) return;
+    const previous = fromReceipt.current[name];
+    if (field.value && field.value !== previous) return;
+    const next = value ?? "";
+    field.value = next;
+    fromReceipt.current[name] = next;
+  }
+  async function readReceipt(file: File) {
+    const run = ++receiptRun.current;
+    setReadingReceipt(true);
+    setReceiptNote("Reading the order ID and transaction ID from the receipt…");
+    try {
+      const body = new FormData();
+      body.append("screenshot", file);
+      const response = await fetch("/api/receipt", { method: "POST", body });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        transactionIdOrUtr?: string | null;
+        orderId?: string | null;
+      } | null;
+      if (receiptRun.current !== run) return;
+      if (!response.ok || !result) {
+        setReceiptNote(result?.error ?? "Could not read the receipt. You can type both IDs.");
+        return;
+      }
+      writeReceiptId(
+        "transactionIdOrUtr",
+        typeof result.transactionIdOrUtr === "string" ? result.transactionIdOrUtr : null,
+      );
+      writeReceiptId("orderId", typeof result.orderId === "string" ? result.orderId : null);
+      const found = Boolean(result.transactionIdOrUtr || result.orderId);
+      setReceiptNote(
+        found
+          ? "Filled the order ID and transaction ID from the receipt. Check them."
+          : "No order ID or transaction ID was found. You can type them.",
+      );
+    } catch {
+      if (receiptRun.current !== run) return;
+      setReceiptNote("Could not read the receipt. You can type both IDs.");
+    } finally {
+      if (receiptRun.current === run) setReadingReceipt(false);
+    }
+  }
   async function saveComplaint() {
     if (!screenshot.current) {
       setSaveError("Choose a payment screenshot.");
@@ -164,8 +213,8 @@ export default function Intake({
       </h2>
       {filledNotice && step < 3 && (
         <p className="filledNote">
-          Filled from your description. Enter the order ID and transaction ID
-          yourself.
+          Filled from your description. The order ID and transaction ID come from
+          your payment screenshot.
         </p>
       )}
       <form
@@ -334,9 +383,17 @@ export default function Intake({
                     ? "Choose an image of your payment."
                     : "",
                 );
+                if (!file || !file.type.startsWith("image/")) {
+                  receiptRun.current += 1;
+                  setReadingReceipt(false);
+                  setReceiptNote("");
+                  return;
+                }
+                void readReceipt(file);
               }}
             />
           </label>
+          {receiptNote && <p className="filledNote">{receiptNote}</p>}
           <label className="consent">
             <input
               type="checkbox"
@@ -373,8 +430,13 @@ export default function Intake({
             </button>
           )}
           {step < 3 && (
-            <button className="primary" type="submit">
-              {step === 2 ? "Review complaint" : "Continue"} →
+            <button className="primary" type="submit" disabled={step === 2 && readingReceipt}>
+              {step === 2 && readingReceipt
+                ? "Reading receipt…"
+                : step === 2
+                  ? "Review complaint"
+                  : "Continue"}{" "}
+              →
             </button>
           )}
         </div>
