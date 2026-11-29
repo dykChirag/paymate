@@ -73,66 +73,6 @@ export const openApiDocument = {
     },
   ],
   paths: {
-    "/api/agent/reviews": {
-      get: {
-        summary: "Operator review queue",
-        security: [{ operatorToken: [] }],
-        parameters: [
-          {
-            in: "query",
-            name: "caseId",
-            schema: { type: "string", format: "uuid" },
-          },
-          {
-            in: "query",
-            name: "limit",
-            schema: { type: "integer", minimum: 1, maximum: 100 },
-          },
-        ],
-        responses: {
-          "200": { description: "Saved investigation records" },
-          "401": { description: "Operator credentials required" },
-        },
-      },
-    },
-    "/api/agent/replay": {
-      get: {
-        security: [],
-        summary: "Get simulation and tool JSON schemas",
-        responses: {
-          "200": { description: "Strict tool input and result contracts" },
-        },
-      },
-      post: {
-        security: [],
-        summary: "Replay one isolated policy scenario",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                additionalProperties: false,
-                required: ["scenario"],
-                properties: {
-                  scenario: {
-                    type: "string",
-                    pattern: "^PM-(00[1-9]|01[0-9]|02[0-8])$",
-                  },
-                },
-              },
-              example: { scenario: "PM-001" },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Policy decision and verified mock tool trace",
-          },
-          "400": { description: "Invalid scenario request" },
-        },
-      },
-    },
     "/api/voice/session": {
       post: {
         tags: ["Voice session"],

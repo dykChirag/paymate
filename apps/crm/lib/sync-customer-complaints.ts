@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { TransactionSql } from "postgres";
 import { database } from "./db";
+import { investigatePendingIntakes } from "./investigate-intake";
 
 const categories: Record<string, string> = {
   payment_failed: "Payment failed",

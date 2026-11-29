@@ -1,10 +1,7 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { expect, it, vi } from "vitest";
-import {
-  insertComplaint,
-  listInvestigations,
-} from "../apps/customer/lib/complaints-db";
+import { insertComplaint } from "../apps/customer/lib/complaints-db";
 import { randomUUID } from "node:crypto";
 const holder = vi.hoisted(() => ({
   client: null as null | { query: Function },
@@ -48,10 +45,11 @@ it.runIf(process.env.PAYMATE_TEST_NEON === "1")(
         },
         "fixture-only",
       );
-      const [review] = await listInvestigations(saved.id, 1);
-      expect(review.investigation.tools[0].result.match).toBe("unique");
-      expect(review.investigation.gate).toBe("STOP");
-      expect(review.investigation.plannerSource).toBe("model");
+      const stored = await client.query(
+        "select investigation from complaints where id = $1",
+        [saved.id],
+      );
+      expect(stored.rows[0].investigation).toBeNull();
     } finally {
       await client.query("ROLLBACK");
       await client.end();

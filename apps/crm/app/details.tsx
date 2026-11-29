@@ -1,7 +1,8 @@
-﻿"use client";
+"use client";
 import { useEffect, useRef, useState } from "react";
 import { useDesk, Badge } from "./workspace";
 import { money } from "./data";
+import catalog from "../../customer/lib/agent/policy-catalog.json";
 import {
   record,
   saveComplaint,
@@ -30,6 +31,55 @@ export function Fields({
 }
 const blank = (value: string | number | null | undefined) =>
   value === null || value === undefined || value === "" ? "—" : String(value);
+
+const ruleCatalog = catalog as Record<
+  string,
+  { name: string; action: string }
+>;
+
+function policyFrom(complaint: Complaint) {
+  const raw =
+    complaint.actions?.find((row) => row.tool === "evaluate_policy")?.policy ||
+    "";
+  const [gate = "", listed = ""] = raw.split("·").map((part) => part.trim());
+  if (gate !== "STOP" && gate !== "APPROVAL" && gate !== "AUTO") return null;
+  const rules = listed
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id in ruleCatalog);
+  return { gate, rules };
+}
+
+function PolicyDecision({ complaint }: { complaint: Complaint }) {
+  const decision = policyFrom(complaint);
+  if (!decision) return null;
+  const heading =
+    decision.gate === "STOP"
+      ? "Refund blocked"
+      : decision.gate === "AUTO"
+        ? "Automatic refund allowed"
+        : "Waiting for approval";
+  const lead =
+    decision.gate === "STOP"
+      ? "Paymate AI stopped the refund under these rules."
+      : decision.gate === "AUTO"
+        ? "Paymate AI can complete this refund under these rules."
+        : "Paymate AI is waiting for a person under these rules.";
+  return (
+    <>
+      <h3>{heading}</h3>
+      <p>{lead}</p>
+      {decision.rules.map((id) => (
+        <div key={id}>
+          <b>
+            {id} · {ruleCatalog[id].name}
+          </b>
+          <p>{ruleCatalog[id].action}</p>
+        </div>
+      ))}
+    </>
+  );
+}
 
 export default function Details({
   kind,
@@ -254,6 +304,7 @@ export default function Details({
           </div>
           {tab === "Approval" && complaint ? (
             <>
+              <PolicyDecision complaint={complaint} />
               <h3>Refund recommendation</h3>
               <Fields
                 values={{
@@ -261,7 +312,12 @@ export default function Details({
                   Amount: money(complaint.amount),
                   "Proposed action": "Authorize refund investigation",
                   Risk: complaint.priority,
-                  "Policy decision": "Human approval required",
+                  "Policy decision":
+                    policyFrom(complaint)?.gate === "STOP"
+                      ? "Refund blocked"
+                      : policyFrom(complaint)?.gate === "AUTO"
+                        ? "Automatic refund allowed"
+                        : "Human approval required",
                   "Automatic refund limit": money(limit),
                   Evidence:
                     "Captured payment · linked order " +
@@ -456,6 +512,7 @@ export default function Details({
                   "Refund status": blank(complaint.refund_status),
                 }}
               />
+              <PolicyDecision complaint={complaint} />
               <h3>Case summary</h3>
               <p>
                 {complaint.name} reported {complaint.issue.toLowerCase()} with{" "}

@@ -55,22 +55,15 @@ function submission() {
     body,
   });
 }
-it("persists policy and routing results alongside the reviewed complaint when the planner is unavailable", async () => {
+it("saves the reviewed complaint for the CRM to investigate", async () => {
   vi.stubEnv("DATABASE_URL", "postgres://unused");
-  vi.stubEnv("GROQ_API_KEY", "");
   try {
     const r = await POST(submission());
     expect(r.status).toBe(201);
     const data = await r.json();
-    expect(data.investigation.state).toBe("awaiting_verification");
-    const stored = JSON.parse(String(mocks.rows.at(-1)?.at(-1)));
-    expect(stored.gate).toBe("STOP");
-    expect(stored.plannerSource).toBe("policy_fallback");
-    expect(stored.tools.map((t: { name: string }) => t.name)).toEqual([
-      "lookup_transaction",
-      "evaluate_policy",
-      "route_case",
-    ]);
+    expect(data.id).toBeTruthy();
+    expect(data.investigation).toBeUndefined();
+    expect(mocks.lookup).not.toHaveBeenCalled();
     expect(mocks.send).toHaveBeenCalledOnce();
   } finally {
     vi.unstubAllEnvs();

@@ -6,7 +6,7 @@ import {
 } from "../apps/customer/lib/agent/policy";
 import { fixture, replay } from "../apps/customer/lib/agent/replay";
 import { lookupTransaction, contracts } from "../apps/customer/lib/agent/tools";
-import { POST } from "../apps/customer/app/api/agent/replay/route";
+import { POST } from "../apps/crm/app/api/agent/replay/route";
 const conditions: Partial<Record<Rule, Partial<Evidence>>> = {
   "POL-001": { captured: false },
   "POL-002": { paymentRemaining: 50 },

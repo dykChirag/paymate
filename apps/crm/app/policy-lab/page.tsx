@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
-import scenarios from "../../lib/agent/scenarios.json";
-import catalog from "../../lib/agent/policy-catalog.json";
-import type { replay } from "../../lib/agent/replay";
-export default function Lab() {
+import scenarios from "../../../customer/lib/agent/scenarios.json";
+import catalog from "../../../customer/lib/agent/policy-catalog.json";
+import type { replay } from "../../../customer/lib/agent/replay";
+
+export default function PolicyLab() {
   const [id, setId] = useState(scenarios[0].id),
     [result, setResult] = useState<ReturnType<typeof replay> | null>(null),
     [busy, setBusy] = useState(false),
@@ -28,13 +28,9 @@ export default function Lab() {
     }
   }
   return (
-    <main className="policyLab">
-      <Link href="/">← Customer portal</Link>
-      <h1>Complaint investigation lab</h1>
-      <p>
-        Replay a sample case against policy V2 using a simulated payment
-        provider.
-      </p>
+    <section className="panel" style={{ maxWidth: 760 }}>
+      <h1>Policy lab</h1>
+      <p>Replay a sample case against policy V2 using a simulated payment provider.</p>
       <label>
         Test case
         <select
@@ -64,23 +60,23 @@ export default function Lab() {
               Refund gate · <b>{result.decision.gate}</b>
             </p>
             <ul>
-              {result.decision.rules.map((k) => (
-                <li key={k}>
-                  {k} · {catalog[k].name}
+              {result.decision.rules.map((rule) => (
+                <li key={rule}>
+                  {rule} · {catalog[rule].name}
                 </li>
               ))}
             </ul>
             <h3>Tool results</h3>
             <ol>
-              {result.trace.map((t) => (
-                <li key={t.tool}>
-                  <code>{t.tool}</code> · {t.result}
+              {result.trace.map((step) => (
+                <li key={step.tool}>
+                  <code>{step.tool}</code> · {step.result}
                 </li>
               ))}
             </ol>
           </>
         )}
       </section>
-    </main>
+    </section>
   );
 }
