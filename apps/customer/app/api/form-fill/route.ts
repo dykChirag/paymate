@@ -8,8 +8,8 @@ import {
   PAYMENT_METHODS,
   VOICE_FILL_FIELD_KEYS,
   voiceFillJsonSchema,
-  type VoiceFillFields,
 } from "../../../lib/complaint-form";
+import { parseFormFillBody, parseVoiceFillOutput } from "../../../lib/tools/voice-fill-json";
 import { createGroqClient, getGroqModel } from "../../../lib/groq";
 import {
   formFillGrantValid,
@@ -30,13 +30,6 @@ export const dynamic = "force-dynamic";
  * issued by the voice session route (header x-form-fill-grant).
  */
 
-const MAX_TRANSCRIPT_CHARS = 8_000;
-
-type FormFillRequest = {
-  transcript?: string;
-  hints?: Partial<VoiceFillFields>;
-};
-
 const SYSTEM_PROMPT = `You extract payment-complaint form fields from customer text for PAYMATE.AI.
 Return only values supported by the schema. Use null when a value is unknown or not stated.
 Do NOT extract transaction ID / UTR or order ID — those are entered manually by the user.
@@ -48,10 +41,11 @@ ${COMPLAINT_CATEGORIES.map(
 paymentGateway must be one of: ${PAYMENT_GATEWAYS.join(", ")} (or null).
 paymentMethod must be one of: ${PAYMENT_METHODS.join(", ")} (or null).
 transactionAmount is INR in rupees (number), not paise.
-transactionDate must be YYYY-MM-DD when a date is clear.
-Do not invent emails, amounts, or identifiers.`;
-
-const voiceFieldSet = new Set<string>(VOICE_FILL_FIELD_KEYS);
+transactionDate must be YYYY-MM-DD when a date is clear, and not in the future.
+transactionAmount must be a positive number of rupees with at most two decimal places.
+email must be a real email address. mobileNumber must be digits only.
+complaintType must be null when complaintCategory is null, and must belong to that category.
+Use null for any value that does not match these rules. Do not invent emails, amounts, or identifiers.`;
 
 function noStore(body: unknown, status: number, headers?: Headers) {
   const responseHeaders = headers ?? new Headers();
@@ -89,26 +83,24 @@ export async function POST(request: Request) {
     return noStore({ error: "Form fill grant required" }, 403, headers);
   }
 
-  let body: FormFillRequest;
+  let body: unknown;
   try {
-    body = (await request.json()) as FormFillRequest;
+    body = await request.json();
   } catch {
     return noStore({ error: "Invalid JSON body" }, 400, headers);
   }
 
-  const transcript = body.transcript?.trim();
-  if (!transcript) {
-    return noStore({ error: "transcript is required" }, 400, headers);
-  }
-  if (transcript.length > MAX_TRANSCRIPT_CHARS) {
-    return noStore({ error: "transcript is too long" }, 413, headers);
+  const parsedBody = parseFormFillBody(body);
+  if (!parsedBody.ok) {
+    const status = parsedBody.error === "transcript is too long" ? 413 : 400;
+    return noStore({ error: parsedBody.error }, status, headers);
   }
 
   if (!process.env.GROQ_API_KEY?.trim()) {
     return noStore({ error: "Form fill is not configured" }, 503, headers);
   }
 
-  const hints = sanitizeHints(body.hints);
+  const { transcript, hints } = parsedBody.value;
   const userContent = hints
     ? `Transcript:\n${transcript}\n\nExisting hints (prefer these when consistent with the transcript):\n${JSON.stringify(hints)}`
     : `Transcript:\n${transcript}`;
@@ -137,7 +129,18 @@ export async function POST(request: Request) {
       return noStore({ error: "Empty model response" }, 502, headers);
     }
 
-    const fields = JSON.parse(raw) as VoiceFillFields;
+    let modelJson: unknown;
+    try {
+      modelJson = JSON.parse(raw) as unknown;
+    } catch {
+      return noStore({ error: "Form fill failed" }, 502, headers);
+    }
+    const parsedFields = parseVoiceFillOutput(modelJson);
+    if (!parsedFields.ok) {
+      console.error("[form-fill] model json", parsedFields.error);
+      return noStore({ error: "Form fill failed" }, 502, headers);
+    }
+    const fields = parsedFields.value;
     return NextResponse.json(
       { fields, model: completion.model },
       { headers },
@@ -149,17 +152,4 @@ export async function POST(request: Request) {
     );
     return noStore({ error: "Form fill failed" }, 502, headers);
   }
-}
-
-function sanitizeHints(
-  hints: Partial<VoiceFillFields> | undefined,
-): Partial<VoiceFillFields> | undefined {
-  if (!hints || typeof hints !== "object" || Array.isArray(hints)) return undefined;
-  const clean: Partial<VoiceFillFields> = {};
-  for (const [key, value] of Object.entries(hints)) {
-    if (voiceFieldSet.has(key)) {
-      (clean as Record<string, unknown>)[key] = value;
-    }
-  }
-  return Object.keys(clean).length > 0 ? clean : undefined;
 }

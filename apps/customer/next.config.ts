@@ -8,6 +8,7 @@ loadEnvConfig(repoRoot);
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  serverExternalPackages: ["nodemailer", "pg"],
 };
 
 export default nextConfig;
