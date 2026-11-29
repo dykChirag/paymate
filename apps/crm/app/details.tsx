@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import {LoadingSurface,dismissBackdrop} from "./presentation";
+import { useEffect, useRef, useState, startTransition } from "react";
 import { useDesk, Badge } from "./workspace";
 import { money } from "./data";
 import catalog from "../../customer/lib/agent/policy-catalog.json";
@@ -117,8 +118,8 @@ export default function Details({
   useEffect(() => {
     const ctrl = new AbortController();
     let ignore = false;
-    setError("");
     (async () => {
+      startTransition(() => setError(""));
       try {
         const path = encodeURIComponent(id);
         if (kind === "event") {
@@ -278,7 +279,7 @@ export default function Details({
           ? action?.status
           : complaint?.status;
   return (
-    <dialog ref={dlg} className="drawer" onClose={close}>
+    <dialog ref={dlg} className="drawer" onClick={dismissBackdrop} onClose={close}>
       <div className="between">
         <small>{kind.toUpperCase()} DETAILS</small>
         <button aria-label="Close details" onClick={close}>
@@ -290,7 +291,7 @@ export default function Details({
         {id}　{badge && <Badge value={badge} />}
       </div>
       {error && <p>{error}</p>}
-      {!ready && !error && <p>Loading record…</p>}
+      {!ready && !error && <LoadingSurface label="Loading record"/>}
       {ready && (
         <>
           <div className="tabs">

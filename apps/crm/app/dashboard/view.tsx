@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import {LoadingSurface} from "../presentation";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge, Person } from "../workspace";
@@ -86,7 +87,7 @@ export default function Dashboard() {
           <p>Monitor complaints, verified resolutions and approval requests.</p>
         </div>
       </div>
-      {loading && <p className="empty">Loading operations…</p>}
+      {loading && <LoadingSurface label="Loading operations"/>}
       {error && (
         <p className="empty">
           {error} <button onClick={reload}>Retry</button>

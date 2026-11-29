@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import {dismissBackdrop} from "./presentation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { initials } from "./data";
@@ -101,7 +102,8 @@ export default function Workspace({ children }: { children: ReactNode }) {
     [q, setQ] = useState(""),
     [hits, setHits] = useState<Complaint[]>([]),
     [notice, setNotice] = useState<ActivityRecord[]>([]),
-    [mobile, setMobile] = useState(false);
+    [mobile, setMobile] = useState(false),
+    [collapsed,setCollapsed]=useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   function open(s: string) {
     setPanel(s);
@@ -136,48 +138,70 @@ export default function Workspace({ children }: { children: ReactNode }) {
   }, [panel]);
   return (
     <Context.Provider value={{ limit, sensitive }}>
-      <div className={"desk " + (dark ? "dark" : "")}>
-        <aside className={"rail " + (mobile ? "open" : "")}>
-          <Link className="logo" href="/dashboard">
-            pay<span>mate</span>
-            <sup>.ai</sup>
-          </Link>
+      <div className={"desk " + (dark ? "dark " : "") + (collapsed?"collapsed":"")}>
+        {/* Mobile backdrop — tap outside sidebar to close */}
+        {mobile && (
+          <div
+            className="railBackdrop"
+            onClick={() => setMobile(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside id="workspace-sidebar" className={"rail " + (mobile ? "open" : "")}>
+          <div className="railTop">
+            <Link className="logo" aria-label="Paymate dashboard" href="/dashboard">
+              pay<span>mate</span>
+              <sup>.ai</sup>
+            </Link>
+            <button
+              className="railToggle"
+              aria-controls="workspace-sidebar"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              <Icon d="M3 4h18v16H3z M9 4v16" />
+            </button>
+          </div>
           <small>WORKSPACE</small>
           <nav>
             {paths.map(([url, name, d]) => (
               <Link
-                key={url}
+                key={url} aria-label={name} title={name}
                 aria-current={path === "/" + url ? "page" : undefined}
                 onClick={() => setMobile(false)}
                 href={"/" + url}
               >
                 <Icon d={d} />
-                {name}
+                <span>{name}</span>
               </Link>
             ))}
           </nav>
           <div className="railFoot">
-            <button onClick={() => open("Settings")}>
-              ⚙　Workspace settings
+            <button aria-label="Workspace settings" title="Workspace settings" onClick={() => open("Settings")}>
+              ⚙ <span>Workspace settings</span>
             </button>
-            <Person name="Maya Shah" sub="Support manager" />
+            <Person name="Admin" sub="Admin support manager" />
           </div>
         </aside>
         <div className="work">
           <header>
             <button
               className="hamb"
-              aria-label="Toggle navigation"
+              aria-label={mobile ? "Close navigation" : "Open navigation"}
+              aria-expanded={mobile}
+              aria-controls="workspace-sidebar"
               onClick={() => setMobile(!mobile)}
             >
-              ☰
+              {mobile ? "✕" : "☰"}
             </button>
             <span>
               Workspace　/　<b>{paths.find((p) => path === "/" + p[0])?.[1]}</b>
             </span>
             <div className="right">
-              <button onClick={() => open("Search workspace")}>
-                ⌕　Search
+              <button className="globalSearch" onClick={() => open("Search workspace")}>
+                <Icon d="M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/> Search
               </button>
               <button
                 aria-label="Notifications"
@@ -185,12 +209,12 @@ export default function Workspace({ children }: { children: ReactNode }) {
               >
                 <Icon d="M5 17h14l-2-4V9a5 5 0 0 0-10 0v4z M10 20h4" />
               </button>
-              <span className="avatar">MS</span>
+              <span className="avatar">AD</span>
             </div>
           </header>
           <main>{children}</main>
         </div>
-        <dialog ref={dialog} className="popup">
+        <dialog ref={dialog} className="popup" aria-label={panel} onClick={dismissBackdrop}>
           <div className="between">
             <h2>{panel}</h2>
             <button aria-label="Close" onClick={() => dialog.current?.close()}>
