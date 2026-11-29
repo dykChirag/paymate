@@ -2,19 +2,21 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   useRef,
   type ReactNode,
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { initials } from "./data";
 import {
-  cases,
-  initialEvents,
-  initials,
-  type Case,
-  type EventRow,
-} from "./data";
+  recentActivity,
+  searchComplaints,
+  stamp,
+  type ActivityRecord,
+  type Complaint,
+} from "./remote";
 export const paths = [
   [
     "dashboard",
@@ -51,16 +53,7 @@ export function Icon({ d }: { d: string }) {
     </svg>
   );
 }
-type Store = {
-  rows: Case[];
-  events: EventRow[];
-  paused: boolean;
-  setPaused: (v: boolean) => void;
-  limit: number;
-  sensitive: boolean;
-  change: (id: string, patch: Partial<Case>, message: string) => void;
-  log: (id: string, msg: string) => void;
-};
+type Store = { limit: number; sensitive: boolean };
 const Context = createContext<Store | null>(null);
 export function useDesk() {
   return useContext(Context)!;
@@ -96,46 +89,48 @@ export function Person({ name, sub }: { name: string; sub?: string }) {
 }
 export default function Workspace({ children }: { children: ReactNode }) {
   const path = usePathname(),
-    [rows, setRows] = useState(cases),
-    [events, setEvents] = useState(initialEvents),
-    [paused, setPaused] = useState(false),
     [limit, setLimit] = useState(5000),
     [sensitive, setSensitive] = useState(true),
     [dark, setDark] = useState(false),
     [panel, setPanel] = useState(""),
     [q, setQ] = useState(""),
+    [hits, setHits] = useState<Complaint[]>([]),
+    [notice, setNotice] = useState<ActivityRecord[]>([]),
     [mobile, setMobile] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   function open(s: string) {
     setPanel(s);
     dialog.current?.showModal();
   }
-  function log(id: string, msg: string) {
-    setEvents((old) => [
-      {
-        id: "EVT-" + (8801 + old.length - initialEvents.length),
-        caseId: id,
-        type: "User",
-        actor: "Maya Shah",
-        source: "CRM",
-        severity: "Info",
-        description: msg,
-        time:
-          "2026-11-29 17:" +
-          String((old.length - initialEvents.length) % 60).padStart(2, "0"),
-        metadata: "Local demo",
-      },
-      ...old,
-    ]);
-  }
-  function change(id: string, patch: Partial<Case>, msg: string) {
-    setRows((old) => old.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-    log(id, msg);
-  }
+  useEffect(() => {
+    if (panel !== "Search workspace") return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      searchComplaints(q, ctrl.signal)
+        .then(setHits)
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.name === "AbortError") return;
+          setHits([]);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [panel, q]);
+  useEffect(() => {
+    if (panel !== "Notifications") return;
+    const ctrl = new AbortController();
+    recentActivity(ctrl.signal)
+      .then(setNotice)
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setNotice([]);
+      });
+    return () => ctrl.abort();
+  }, [panel]);
   return (
-    <Context.Provider
-      value={{ rows, events, paused, setPaused, limit, sensitive, change, log }}
-    >
+    <Context.Provider value={{ limit, sensitive }}>
       <div className={"desk " + (dark ? "dark" : "")}>
         <aside className={"rail " + (mobile ? "open" : "")}>
           <Link className="logo" href="/dashboard">
@@ -216,7 +211,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
                   checked={sensitive}
                   onChange={(e) => setSensitive(e.target.checked)}
                 />{" "}
-                Enable sensitive tool simulations
+                Allow refund approvals
               </label>
               <label>
                 <input
@@ -228,26 +223,28 @@ export default function Workspace({ children }: { children: ReactNode }) {
               </label>
               <button
                 onClick={() => {
-                  setRows(cases);
-                  setEvents(initialEvents);
-                  setPaused(false);
                   setSensitive(true);
                   setLimit(5000);
-                  dialog.current?.close();
+                  setDark(false);
                 }}
               >
-                Reset demo workspace
+                Restore preferences
               </button>
             </div>
           ) : panel === "Notifications" ? (
-            events.slice(0, 6).map((e) => (
-              <p key={e.id}>
-                {e.description}
-                <small>
-                  {e.caseId} · {e.time}
-                </small>
-              </p>
-            ))
+            notice.length ? (
+              notice.map((event) => (
+                <p key={event.id}>
+                  {event.description}
+                  <small>
+                    {event.complaint_id || "Workspace"} ·{" "}
+                    {stamp(event.created_at).label}
+                  </small>
+                </p>
+              ))
+            ) : (
+              <p>No recent activity.</p>
+            )
           ) : (
             <>
               <input
@@ -257,24 +254,17 @@ export default function Workspace({ children }: { children: ReactNode }) {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
-              {rows
-                .filter((c) =>
-                  [c.id, c.name, c.email, c.tx, c.utr, c.order]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(q.toLowerCase()),
-                )
-                .slice(0, 8)
-                .map((c) => (
-                  <Link
-                    className="searchResult"
-                    key={c.id}
-                    href={"/complaints?case=" + c.id}
-                    onClick={() => dialog.current?.close()}
-                  >
-                    {c.id} · {c.name}
-                  </Link>
-                ))}
+              {hits.map((item) => (
+                <Link
+                  className="searchResult"
+                  key={item.id}
+                  href={"/complaints?case=" + item.id}
+                  onClick={() => dialog.current?.close()}
+                >
+                  {item.id} · {item.name}
+                </Link>
+              ))}
+              {!hits.length && <p>No matching cases.</p>}
             </>
           )}
         </dialog>
