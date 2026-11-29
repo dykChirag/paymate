@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 const SYSTEM_PROMPT = `You extract payment-complaint form fields from customer text for PAYMATE.AI.
 Return only values supported by the schema. Use null when a value is unknown or not stated.
-Do NOT extract transaction ID / UTR or order ID — those are entered manually by the user.
+Do NOT extract transaction ID / UTR or order ID. Those are read from the payment screenshot, not from speech.
 complaintCategory must be one of: ${COMPLAINT_CATEGORIES.join(", ")}.
 complaintType must match the chosen category:
 ${COMPLAINT_CATEGORIES.map(

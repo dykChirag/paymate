@@ -93,7 +93,8 @@ export default function Home() {
             <strong>Attach a payment screenshot</strong>
             <p>
               Describe what happened and select an image from your payment app
-              showing the transaction. Crop out unrelated account details.
+              showing the transaction. The order ID and transaction ID are read
+              from that screenshot. Crop out unrelated account details.
             </p>
           </li>
           <li>

@@ -19,3 +19,8 @@ export function createGroqClient() {
 export function getGroqModel() {
   return process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 }
+
+/** Vision model used to read a payment receipt. Not used for voice form-fill. */
+export function getGroqVisionModel() {
+  return process.env.GROQ_VISION_MODEL ?? "qwen/qwen3.8-27b";
+}

@@ -52,7 +52,7 @@ export const openApiDocument = {
       "4. POST /api/form-fill. Paste that grant into x-form-fill-grant and send the sample transcript.",
       "",
       "The voice example speaks the greeting and calls ElevenLabs. The text example only issues a grant.",
-      "Order ID and transaction ID are not in the sample. Enter those on the form yourself.",
+      "Order ID and transaction ID are not in the sample. The payment screenshot supplies them.",
       "",
       `Greeting: ${VOICE_SESSION_GREETING}`,
     ].join("\n"),

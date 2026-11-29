@@ -174,7 +174,7 @@ export default function VoicePreview({
             <p>
               {live
                 ? "Click the orb again to turn the microphone and speaker off."
-                : "Click the orb to turn the microphone and speaker on. Order ID and transaction ID stay blank."}
+                : "Click the orb to turn the microphone and speaker on. The order ID and transaction ID are read from your payment screenshot."}
             </p>
           </div>
           <section className="transcript">
