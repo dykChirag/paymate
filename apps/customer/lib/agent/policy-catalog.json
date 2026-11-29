@@ -1,0 +1,188 @@
+{
+  "POL-001": {
+    "name": "Settled Transaction Prerequisite",
+    "condition": "Capture, currency, merchant scope or refundability missing/stale/invalid, or payment not captured/refundable",
+    "gate": "STOP",
+    "action": "Block refund; reconcile authoritative gateway evidence; never infer capture from debit."
+  },
+  "POL-002": {
+    "name": "Payment + Obligation Refund Cap (Atomic)",
+    "condition": "Amount not positive integer paise OR requested exceeds min(payment remaining, eligible order/item remaining); include committed, pending, unknown and reserved amounts without double counting",
+    "gate": "STOP",
+    "action": "Reject; compute limits inside atomic reservation transaction; include chargeback/reversal compensation."
+  },
+  "POL-003": {
+    "name": "Merchant-Gateway Status Mismatch Auto-Refund",
+    "condition": "Verified captured payment + confirmed failed order + deterministic eligible amount <= configured cap; all mandatory gates pass",
+    "gate": "AUTO",
+    "action": "Request source refund via POL-027–033; no direct gateway access from AI."
+  },
+  "POL-004": {
+    "name": "eNACH / Bank Mandate Non-Refundable via PG",
+    "condition": "Payment method is eNACH/mandate or gateway refund unsupported",
+    "gate": "APPROVAL",
+    "action": "Route to finance for separately authorized workflow; gateway refund remains prohibited."
+  },
+  "POL-005": {
+    "name": "Refund Eligibility Window Check (6m / 1y / 1-3m)",
+    "condition": "Missing/invalid date, method or verified eligibility window; outside provider window",
+    "gate": "APPROVAL",
+    "action": "Hold for verification; expired cases go to finance, never override provider restrictions."
+  },
+  "POL-006": {
+    "name": "Post-Shipment Cancellation Hold",
+    "condition": "Cancellation and shipment/cancellation evidence missing or shipped without verified cancellation/return eligibility",
+    "gate": "STOP",
+    "action": "Block until authoritative fulfillment evidence and policy eligibility verified."
+  },
+  "POL-007": {
+    "name": "Wallet & Postpaid Source-Only Compliance",
+    "condition": "Wallet/postpaid and destination not immutable original provider instrument",
+    "gate": "STOP",
+    "action": "Reject alternate destination; original instrument only."
+  },
+  "POL-008": {
+    "name": "Paytm Cashback Deduction on Wallet Refund",
+    "condition": "Wallet cashback applicable; verified attributable cashback adjustment not already applied",
+    "gate": "AUTO",
+    "action": "Compute incremental eligible net in integer paise; cap at remaining entitlement; reject invalid or negative values."
+  },
+  "POL-009": {
+    "name": "Credit Card Instant Refund Anti-Abuse Gate",
+    "condition": "Credit-card instant-to-bank requested",
+    "gate": "STOP",
+    "action": "Block when config false; otherwise require provider-supported route, explicit configured exception and approval; default source refund."
+  },
+  "POL-010": {
+    "name": "Validated Asset Token Required for Instant Refund",
+    "condition": "Instant-to-bank and token missing, expired, wrong scope/owner or route not explicitly enabled",
+    "gate": "STOP",
+    "action": "Block; provider-validated scoped token alone is insufficient under source-only invariant."
+  },
+  "POL-011": {
+    "name": "No Third-Party / Alternate Account Payouts",
+    "condition": "Destination differs from immutable original instrument OR ownership/provider proof missing",
+    "gate": "STOP",
+    "action": "Block alternate destination. MVP source-only invariant takes precedence over instant-to-bank options."
+  },
+  "POL-012": {
+    "name": "In-Transit PENDING Transfer (No Blind Refund)",
+    "condition": "Rail status pending/unknown for relevant transfer, regardless of debit flag",
+    "gate": "STOP",
+    "action": "No manual refund; monitor authoritative status and notify without declaring credit."
+  },
+  "POL-013": {
+    "name": "Failed Credit Leg Auto-Reversal Tracking (T+1)",
+    "condition": "Verified reversal pending/credited or reversal evidence uncertain",
+    "gate": "STOP",
+    "action": "Track reversal; reserve/block overlapping compensation; only close after required outcome evidence."
+  },
+  "POL-014": {
+    "name": "Deemed Success Missing at Beneficiary Bank (HDFC)",
+    "condition": "Success/deemed plus missing or disputed beneficiary credit",
+    "gate": "APPROVAL",
+    "action": "Gather authorized evidence; route to banking ops; no direct refund; write dispute only with approval and supported channel."
+  },
+  "POL-015": {
+    "name": "Beneficiary Bank Maintenance Backoff",
+    "condition": "Required authoritative dependency unavailable, stale or timed out",
+    "gate": "STOP",
+    "action": "Hold affected writes; bounded backoff with jitter, deadline and escalation; do not fail open."
+  },
+  "POL-016": {
+    "name": "Active Bank Chargeback Freeze",
+    "condition": "Active/unknown dispute or compensation already awarded/reserved for same payment",
+    "gate": "STOP",
+    "action": "Block overlapping refund; reconcile final settlement and compensation; safe dispute investigation still allowed."
+  },
+  "POL-017": {
+    "name": "Dispute Due-Date SLA Escalation",
+    "condition": "Active dispute and deadline missing, overdue or within configured alert window",
+    "gate": "APPROVAL",
+    "action": "Escalate immediately; dedupe alerts; do not auto-submit evidence."
+  },
+  "POL-018": {
+    "name": "NPCI URCS Reason Code Mapping (Nov 2026)",
+    "condition": "UPI dispute submission requires approved current provider code catalog and exact valid code",
+    "gate": "APPROVAL",
+    "action": "Hold submission if unknown/outdated; approval required; independently verify supplied regulatory reference."
+  },
+  "POL-020": {
+    "name": "Order & Payment Ownership Cross-Check",
+    "condition": "Customer name and email are missing, or the payment belongs to a different customer",
+    "gate": "STOP",
+    "action": "A complaint filed with the customer's own name and email owns that payment. Block a missing or mismatched customer."
+  },
+  "POL-022": {
+    "name": "Prompt Injection & Schema Enforcement",
+    "condition": "Tool not allowlisted, caller lacks scope, schema invalid, or semantic validation fails",
+    "gate": "STOP",
+    "action": "Reject; server computes sensitive fields; never expose secrets; validate every tool at execution."
+  },
+  "POL-023": {
+    "name": "Autonomous Refund Monetary Cap (₹5,000)",
+    "condition": "Requested plus related autonomous reserved/processed amounts exceed configured cap",
+    "gate": "APPROVAL",
+    "action": "Require action-specific approval; aggregate related obligation and use atomic counter; exact ₹5,000 passes amount check only."
+  },
+  "POL-024": {
+    "name": "24-Hour Refund Velocity Anomaly Limit",
+    "condition": "Atomic rolling 24h count of unique eligible reserved/in-flight/processed refund intents >= configured threshold before new reservation",
+    "gate": "APPROVAL",
+    "action": "Route next intent to review; count across channels; retain unresolved reservations; use trusted UTC timestamps."
+  },
+  "POL-025": {
+    "name": "Ambiguous Outcome & Safe Retry",
+    "condition": "Any uncertain delivery, crash, timeout, transport error or retry",
+    "gate": "STOP",
+    "action": "Persist intent before send; retain reservation; reconcile by original ref; retry same key only with verified provider replay safety and valid key lifetime; otherwise review."
+  },
+  "POL-026": {
+    "name": "Voice Low-Confidence Entity Confirmation",
+    "condition": "Voice confidence missing/invalid/below threshold OR entity not exact and verified",
+    "gate": "APPROVAL",
+    "action": "Require authenticated explicit confirmation of exact order; no write until confirmed; no fuzzy matching."
+  },
+  "POL-027": {
+    "name": "Stable refund intent and payload binding",
+    "condition": "Existing intent for same tenant/merchant/payment/obligation or reused key with changed payload",
+    "gate": "STOP",
+    "action": "Reuse original intent/status; reject changed amount/currency/destination for same key; unique durable reference before call; retain through provider replay window and reconciliation."
+  },
+  "POL-028": {
+    "name": "Atomic payment-level reservation",
+    "condition": "Insufficient balance, lock conflict, or reservation/velocity transaction fails",
+    "gate": "STOP",
+    "action": "Lock payment/obligation rows in fixed order; check caps and reserve amount plus outbox event in one transaction. No send before commit. Release only on authoritative nonexecution or settled accounting."
+  },
+  "POL-029": {
+    "name": "Unknown refund outcome quarantine",
+    "condition": "Refund intent pending/unknown or conflicting provider status affecting same obligation",
+    "gate": "STOP",
+    "action": "Freeze overlapping writes; keep reservation; reconcile original ref via authoritative lookup and verified webhook; no new key; unresolved after deadline goes to human review, not automatic release."
+  },
+  "POL-030": {
+    "name": "Authenticated and monotonic provider events",
+    "condition": "Invalid signature, wrong merchant/payment/ref/amount/currency, replay or invalid state transition",
+    "gate": "STOP",
+    "action": "Verify raw-body signature per provider contract and event binding; dedupe durable event ID; reconcile conflicting/out-of-order status via API; update ledger and state atomically."
+  },
+  "POL-031": {
+    "name": "Scoped one-use approval",
+    "condition": "Approval missing, expired, reused, unauthorized, wrong action/amount/version or stale evidence",
+    "gate": "STOP",
+    "action": "Bind server-side approval to tenant, merchant, payment, intent, amount, currency, destination, policy version and evidence version; atomically consume with reservation; revalidate hard stops; retry same approved intent only."
+  },
+  "POL-032": {
+    "name": "Fail-closed action-specific precedence",
+    "condition": "The complaint has no payment reference or is not a failed or duplicate order, or another hard stop applies",
+    "gate": "STOP",
+    "action": "A reviewed complaint with a payment reference and a failed or duplicate order can be refunded automatically when every other hard stop is clear and the amount is within the cap. Otherwise deny."
+  },
+  "POL-033": {
+    "name": "Emergency circuit breaker and bounded dispatch",
+    "condition": "Breaker open/unknown, risk limit exceeded, or kill-switch state unreadable",
+    "gate": "STOP",
+    "action": "Gate new autonomous dispatch atomically against per-merchant/global count and value budgets; persist breaker state; workers recheck before dispatch; keep reconciliation running; authorized audited reset with cooldown; in-flight calls may complete."
+  }
+}

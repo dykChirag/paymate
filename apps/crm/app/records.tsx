@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Grid, { type Row } from "./grid";
@@ -99,7 +99,7 @@ export default function Records({ kind }: { kind: Kind }) {
       "Assigned to",
       "Resolution type",
     ];
-    tabs = ["All", "Investigating", "Awaiting approval", "Resolved"];
+    tabs = ["All", "Investigating", "Blocked", "Awaiting approval", "Resolved"];
   } else if (kind === "customer") {
     data = users.map((user) => ({
       "Customer ID": user.id,

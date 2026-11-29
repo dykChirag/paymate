@@ -1,22 +1,14 @@
-import { Pool } from "pg";
+import { getPool } from "./customer-pool";
+import { investigationSchema } from "./agent/investigate";
 import type { SavedComplaint } from "./tools/complaint-submission";
-import { loadRootEnv } from "./load-root-env";
 
-let pool: Pool | null = null;
 let ready: Promise<void> | null = null;
-
-function getPool(): Pool {
-  loadRootEnv();
-  const connectionString = process.env.DATABASE_URL?.trim();
-  if (!connectionString) throw new Error("DATABASE_URL is not set");
-  pool ??= new Pool({ connectionString, max: 3 });
-  return pool;
-}
 
 async function ensureTable(): Promise<void> {
   if (ready) return ready;
   ready = getPool()
-    .query(`
+    .query(
+      `
       CREATE TABLE IF NOT EXISTS complaints (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         full_name text NOT NULL,
@@ -38,7 +30,9 @@ async function ensureTable(): Promise<void> {
         created_at timestamptz NOT NULL DEFAULT now()
       );
       ALTER TABLE complaints ADD COLUMN IF NOT EXISTS screenshot_key text;
-    `)
+      ALTER TABLE complaints ADD COLUMN IF NOT EXISTS investigation jsonb;
+    `,
+    )
     .then(() => undefined)
     .catch((err: unknown) => {
       ready = null;
@@ -47,11 +41,12 @@ async function ensureTable(): Promise<void> {
   return ready;
 }
 
+/** Saves the reviewed form. Investigation runs later in the CRM. */
 export async function insertComplaint(
   id: string,
   complaint: SavedComplaint,
   screenshotKey: string,
-): Promise<string> {
+) {
   await ensureTable();
   const result = await getPool().query<{ id: string }>(
     `INSERT INTO complaints (
@@ -87,5 +82,17 @@ export async function insertComplaint(
   );
   const savedId = result.rows[0]?.id;
   if (!savedId) throw new Error("Complaint was not saved");
-  return savedId;
+  return { id: savedId };
+}
+export async function listInvestigations(id: string | null, limit: number) {
+  await ensureTable();
+  const result = await getPool().query(
+    "SELECT id,created_at,investigation FROM complaints WHERE investigation IS NOT NULL AND ($1::uuid IS NULL OR id=$1::uuid) ORDER BY created_at DESC,id LIMIT $2",
+    [id, limit],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    investigation: investigationSchema.parse(row.investigation),
+  }));
 }

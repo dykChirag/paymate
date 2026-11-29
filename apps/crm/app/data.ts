@@ -1,4 +1,4 @@
-﻿export const statuses = [
+export const statuses = [
   "Created",
   "Investigating",
   "Awaiting customer",
@@ -8,6 +8,7 @@
   "Resolved",
   "Escalated",
   "Rejected",
+  "Blocked",
 ];
 export const categories = [
   "Banking & UPI",

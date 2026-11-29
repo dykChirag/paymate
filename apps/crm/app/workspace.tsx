@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import {
   createContext,
   useContext,
@@ -35,6 +35,11 @@ export const paths = [
     "M5 7h14v12H5z M12 7V3 M9 12v2 M15 12v2 M2 11v4 M22 11v4",
   ],
   ["activity", "Activity", "M2 12h5l3-8 4 16 3-8h5"],
+  [
+    "policy-lab",
+    "Policy lab",
+    "M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7z",
+  ],
 ];
 export function Icon({ d }: { d: string }) {
   return (

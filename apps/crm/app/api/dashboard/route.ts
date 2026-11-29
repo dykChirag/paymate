@@ -1,8 +1,10 @@
 import { database } from "../../../lib/db";
 import { fail } from "../../../lib/api";
+import { syncCustomerComplaints } from "../../../lib/sync-customer-complaints";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
+    await syncCustomerComplaints();
     const db = database();
     const [metrics, categories, trends, approvals] = await db.begin(
       "isolation level repeatable read read only",

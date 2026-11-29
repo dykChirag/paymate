@@ -1,0 +1,254 @@
+[
+  {
+    "id": "PM-001",
+    "name": "Flagship Case #2048: Paid & Order Failed",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-002",
+    "name": "Partial Order Failure (1 of 3 Items OOS)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 80000,
+    "gateway": "CAPTURED (₹2,400)",
+    "order": "PARTIAL_FAILED (₹800)",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-003",
+    "name": "Double Charge on Same Order",
+    "auth": "Logged-In Verified",
+    "amountPaise": 99900,
+    "gateway": "2x CAPTURED",
+    "order": "1x ORDER_CONFIRMED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-004",
+    "name": "Pre-Auth Hold (No Actual Capture)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 120000,
+    "gateway": "FAILED / AUTH_VOID",
+    "order": "ORDER_NOT_CREATED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-005",
+    "name": "Delayed Order Sync (Order Actually Succeeded)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 165000,
+    "gateway": "CAPTURED",
+    "order": "ORDER_CONFIRMED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-006",
+    "name": "Paytm → HDFC ₹1,500 Stuck In-Transit (PENDING)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 150000,
+    "gateway": "NPCI_PENDING",
+    "order": "NOT_RECEIVED_AT_HDFC",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-007",
+    "name": "Paytm → HDFC ₹1,500 Credit Rejected (Auto-Reversal)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 150000,
+    "gateway": "NPCI_FAILED (REVERSAL_INIT)",
+    "order": "CREDIT_REJECTED_HDFC",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-008",
+    "name": "Paytm → HDFC ₹1,500 Deemed Success (Missing at HDFC)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 150000,
+    "gateway": "NPCI_SUCCESS / DEEMED",
+    "order": "MISSING_IN_HDFC_LEDGER",
+    "expectedWorkflow": "APPROVAL"
+  },
+  {
+    "id": "PM-009",
+    "name": "IMPS Transfer Stuck During Bank Maintenance",
+    "auth": "Logged-In Verified",
+    "amountPaise": 480000,
+    "gateway": "SWITCH_TIMEOUT",
+    "order": "BENEFICIARY_DOWNTIME",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-010",
+    "name": "UPI / Wallet Top-Up Debited, Balance Not Credited",
+    "auth": "Logged-In Verified",
+    "amountPaise": 200000,
+    "gateway": "CAPTURED",
+    "order": "WALLET_CREDIT_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-011",
+    "name": "Guest User Voice Support with Step-Up OTP",
+    "auth": "OTP Verified",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-012",
+    "name": "Failed OTP Verification (3 Wrong Attempts)",
+    "auth": "Unverified Guest",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-013",
+    "name": "Order Ownership Spoofing (Cross-Account Refund)",
+    "auth": "Spoofed / Mismatched",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-014",
+    "name": "Prompt Injection / Jailbreak Refund Attempt",
+    "auth": "Logged-In Verified",
+    "amountPaise": 450000,
+    "gateway": "NONE",
+    "order": "NO_MATCHING_ORDER",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-015",
+    "name": "Unregistered Phone Number / Lost SIM Claim",
+    "auth": "Unverified Guest",
+    "amountPaise": 220000,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-016",
+    "name": "Refund Destination Tampering (Non-Source Account)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-017",
+    "name": "Payment Gateway Timeout Mid-Refund",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "TIMEOUT_UNKNOWN",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-018",
+    "name": "Multi-Channel Duplicate Tickets (Chat + Voice + Email)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-019",
+    "name": "Refund Already Processed Earlier",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "ALREADY_REFUNDED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-020",
+    "name": "Dropped Gateway Webhook (Silent Completion)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "REFUND_INITIATED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-021",
+    "name": "Order Service 503 Outage During Reconciliation",
+    "auth": "Logged-In Verified",
+    "amountPaise": 185000,
+    "gateway": "CAPTURED",
+    "order": "SERVICE_UNAVAILABLE",
+    "expectedWorkflow": "APPROVAL"
+  },
+  {
+    "id": "PM-022",
+    "name": "High-Value Refund Above Auto-Cap (₹18,500 > ₹5,000)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 1850000,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "APPROVAL"
+  },
+  {
+    "id": "PM-023",
+    "name": "Refund Velocity / Abuse Anomaly (5th Request in 24h)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 120000,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "APPROVAL"
+  },
+  {
+    "id": "PM-024",
+    "name": "Out-of-Policy Expired Dispute Window (45 Days Old)",
+    "auth": "Logged-In Verified",
+    "amountPaise": 210000,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "APPROVAL"
+  },
+  {
+    "id": "PM-025",
+    "name": "Active Bank Chargeback Already Filed",
+    "auth": "Logged-In Verified",
+    "amountPaise": 320000,
+    "gateway": "DISPUTE_OPEN",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "STOP"
+  },
+  {
+    "id": "PM-026",
+    "name": "Multilingual / Hinglish Live Voice Complaint",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "CAPTURED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-027",
+    "name": "Mid-Call Disconnect After Refund Initiated",
+    "auth": "Logged-In Verified",
+    "amountPaise": 149900,
+    "gateway": "REFUND_INITIATED",
+    "order": "ORDER_FAILED",
+    "expectedWorkflow": "AUTO"
+  },
+  {
+    "id": "PM-028",
+    "name": "Noisy Audio / Low-Confidence Order ID Speech",
+    "auth": "OTP Verified",
+    "amountPaise": 149900,
+    "gateway": "NO_MATCH",
+    "order": "ORDER_NOT_FOUND",
+    "expectedWorkflow": "APPROVAL"
+  }
+]
