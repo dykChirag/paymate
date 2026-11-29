@@ -16,7 +16,13 @@ export const categories = [
   "Food delivery",
   "Travel & others",
 ];
-export const money = (n: number) => "₹" + n.toLocaleString("en-IN");
+export const money = (n: number | string | null | undefined) =>
+  n === null || n === undefined || n === ""
+    ? "—"
+    : "₹" +
+      Number(n).toLocaleString("en-IN", {
+        maximumFractionDigits: 2,
+      });
 const people = [
   "Aarav Sharma",
   "Neha Shah",
