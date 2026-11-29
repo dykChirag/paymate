@@ -1,4 +1,5 @@
 import { database } from "./db";
+import { syncCustomerComplaints } from "./sync-customer-complaints";
 import { categories, statuses } from "../app/data";
 
 export const resources = {
@@ -67,6 +68,7 @@ export function fail(e: unknown) {
     );
   if (code === "23503")
     return Response.json({ error: "Unknown related record" }, { status: 400 });
+  console.error("[crm]", code || (e instanceof Error ? e.name : "error"));
   return Response.json({ error: "CRM database unavailable" }, { status: 503 });
 }
 export const missing = () =>
@@ -87,6 +89,7 @@ function integer(value: string | null, fallback: number, max: number) {
   return n;
 }
 export async function list(resource: Resource, params: URLSearchParams) {
+  await syncCustomerComplaints();
   const sql = database(),
     def = resources[resource],
     page = integer(params.get("page"), 1, 1000000),
@@ -109,6 +112,7 @@ export async function list(resource: Resource, params: URLSearchParams) {
   return { ...result, page, limit };
 }
 export async function detail(resource: Resource, id: string) {
+  await syncCustomerComplaints();
   const sql = database();
   const [row] =
     await sql`select * from (${source(resource)}) records where id=${id}`;
