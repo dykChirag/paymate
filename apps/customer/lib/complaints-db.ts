@@ -33,9 +33,11 @@ async function ensureTable(): Promise<void> {
         transaction_date date,
         complaint_description text NOT NULL,
         screenshot_name text NOT NULL,
+        screenshot_key text,
         data_processing_consent boolean NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now()
-      )
+      );
+      ALTER TABLE complaints ADD COLUMN IF NOT EXISTS screenshot_key text;
     `)
     .then(() => undefined)
     .catch((err: unknown) => {
@@ -45,21 +47,26 @@ async function ensureTable(): Promise<void> {
   return ready;
 }
 
-export async function insertComplaint(complaint: SavedComplaint): Promise<string> {
+export async function insertComplaint(
+  id: string,
+  complaint: SavedComplaint,
+  screenshotKey: string,
+): Promise<string> {
   await ensureTable();
   const result = await getPool().query<{ id: string }>(
     `INSERT INTO complaints (
-      full_name, email, mobile_number, complaint_category, complaint_type,
+      id, full_name, email, mobile_number, complaint_category, complaint_type,
       merchant_or_platform, payment_gateway, payment_method, transaction_id_or_utr,
       order_id, transaction_amount, transaction_date, complaint_description,
-      screenshot_name, data_processing_consent
+      screenshot_name, screenshot_key, data_processing_consent
     ) VALUES (
-      $1, $2, $3, $4, $5,
-      $6, $7, $8, $9,
-      $10, $11, $12, $13,
-      $14, $15
+      $1, $2, $3, $4, $5, $6,
+      $7, $8, $9, $10,
+      $11, $12, $13, $14,
+      $15, $16, $17
     ) RETURNING id`,
     [
+      id,
       complaint.fullName,
       complaint.email,
       complaint.mobileNumber,
@@ -74,10 +81,11 @@ export async function insertComplaint(complaint: SavedComplaint): Promise<string
       complaint.transactionDate,
       complaint.complaintDescription,
       complaint.screenshotName,
+      screenshotKey,
       complaint.dataProcessingConsent,
     ],
   );
-  const id = result.rows[0]?.id;
-  if (!id) throw new Error("Complaint was not saved");
-  return id;
+  const savedId = result.rows[0]?.id;
+  if (!savedId) throw new Error("Complaint was not saved");
+  return savedId;
 }

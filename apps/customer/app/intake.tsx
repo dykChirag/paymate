@@ -45,6 +45,7 @@ export default function Intake({
   const [saveError, setSaveError] = useState("");
   const [emailWarning, setEmailWarning] = useState(false);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const screenshot = useRef<File | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useImperativeHandle(
@@ -112,13 +113,21 @@ export default function Intake({
     [category],
   );
   async function saveComplaint() {
+    if (!screenshot.current) {
+      setSaveError("Choose a payment screenshot.");
+      return;
+    }
     setSaveError("");
     setSaving(true);
     try {
+      const body = new FormData();
+      for (const [key, value] of summary) {
+        if (key !== "screenshotName") body.append(key, value);
+      }
+      body.append("screenshot", screenshot.current);
       const response = await fetch("/api/complaints", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(summary)),
+        body,
       });
       const result = (await response.json().catch(() => null)) as {
         error?: string;
@@ -318,7 +327,8 @@ export default function Intake({
               required
               accept="image/*"
               onChange={({ currentTarget }) => {
-                const file = currentTarget.files?.[0];
+                const file = currentTarget.files?.[0] ?? null;
+                screenshot.current = file;
                 currentTarget.setCustomValidity(
                   file && !file.type.startsWith("image/")
                     ? "Choose an image of your payment."
