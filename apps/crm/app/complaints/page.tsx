@@ -1,3 +1,9 @@
+﻿import { Suspense } from "react";
+import Records from "../records";
 export default function Page() {
-  return <section><h1>Complaints</h1><p>Connect the operations database to load this view.</p></section>;
+  return (
+    <Suspense>
+      <Records kind="complaint" />
+    </Suspense>
+  );
 }

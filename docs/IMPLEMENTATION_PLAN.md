@@ -21,3 +21,5 @@ Customer intake and employee operations run as separate Next.js applications. Bo
 | 11 | Restricted sandbox scenarios, Playwright journeys, accessibility and deployment docs | Demonstrate autonomous resolution and human approval. Verify failed and pending refunds stay open | Planned |
 
 Update this record after each gate. Keep demo data separate from production tenants.
+
+Customer portal: implemented responsive static complaint intake with dependent issue types, optional payment details, evidence selection, consent and local review. API submission remains pending.
