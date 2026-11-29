@@ -1,106 +1,190 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
-import { extractComplaint, type Draft } from "./voice-draft";
+import type { VoiceFillFields } from "../lib/complaint-form";
+import { fillComplaintFromTranscript } from "./fill-form";
+import { startLiveVoice } from "./live-voice";
 
 const samples = {
   English: [
-    "I ordered a product on Amazon yesterday.",
-    "I paid ₹799 using UPI, but the order was not placed.",
+    "My name is Priya Sharma. My email is priya.sharma@example.com and my mobile is 9876543210.",
+    "I paid 499 rupees to Swiggy with PhonePe UPI on 20 November 2026. The payment failed after a gateway timeout and the order was not placed. I agree to data processing.",
   ],
   हिन्दी: [
-    "मैंने कल Amazon पर ऑर्डर किया।",
-    "मैंने UPI से 799 रुपये दिए लेकिन ऑर्डर नहीं हुआ।",
+    "मेरा नाम प्रिया शर्मा है। ईमेल priya.sharma@example.com और मोबाइल 9876543210 है।",
+    "मैंने 20 नवम्बर 2026 को Swiggy पर PhonePe UPI से 499 रुपये दिए। गेटवे टाइमआउट के बाद पेमेंट फेल हो गया और ऑर्डर नहीं बना। मैं डेटा प्रोसेसिंग के लिए सहमत हूँ।",
   ],
 };
-type Phase = "Ready" | "Listening" | "Processing" | "Speaking" | "Ended";
+type Phase = "off" | "connecting" | "speaking" | "listening";
+
 export default function VoicePreview({
   onReview,
 }: {
-  onReview: (draft: Draft) => void;
+  onReview: (draft: VoiceFillFields) => void;
 }) {
   const screen = useRef<HTMLDialogElement>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  const run = useRef(0);
+  const liveRef = useRef(false);
+  const textRef = useRef("");
+  const partialRef = useRef("");
   const [language, setLanguage] = useState<keyof typeof samples>("English");
-  const [phase, setPhase] = useState<Phase>("Ready");
-  const [muted, setMuted] = useState(false);
+  const [phase, setPhase] = useState<Phase>("off");
+  const [live, setLive] = useState(false);
   const [text, setText] = useState("");
-  const [line, setLine] = useState(0);
+  const [partial, setPartial] = useState("");
   const [typing, setTyping] = useState(false);
-  const playing =
-    phase === "Listening" || phase === "Processing" || phase === "Speaking";
-  useEffect(() => {
-    if (!playing || muted) return;
-    const timer = window.setTimeout(
-      () => {
-        if (phase === "Listening") {
-          const next = samples[language][line];
-          setText((previous) => [previous, next].filter(Boolean).join(" "));
-          if (line === 0) setLine(1);
-          else setPhase("Processing");
-        } else setPhase(phase === "Processing" ? "Speaking" : "Ended");
-      },
-      phase === "Processing" ? 700 : 1500,
-    );
-    return () => window.clearTimeout(timer);
-  }, [playing, phase, line, language, muted]);
-  function end() {
-    setPhase("Ended");
-    setMuted(false);
+  const [filling, setFilling] = useState(false);
+  const [error, setError] = useState("");
+  const shown = [text, partial].filter(Boolean).join(" ");
+
+  function turnOff() {
+    run.current += 1;
+    stopRef.current?.();
+    stopRef.current = null;
+    liveRef.current = false;
+    if (partialRef.current) {
+      const kept = [textRef.current, partialRef.current].filter(Boolean).join(" ");
+      textRef.current = kept;
+      partialRef.current = "";
+      setText(kept);
+    }
+    setLive(false);
+    setPhase("off");
+    setPartial("");
   }
-  const draft = extractComplaint(text);
+
+  useEffect(() => () => stopRef.current?.(), []);
+
+  function ensureAudio() {
+    audioRef.current ??= new AudioContext();
+    return audioRef.current;
+  }
+
+  async function toggleOrb() {
+    if (liveRef.current) {
+      turnOff();
+      return;
+    }
+    const audio = ensureAudio();
+    await audio.resume();
+    const id = ++run.current;
+    liveRef.current = true;
+    setLive(true);
+    setPhase("connecting");
+    setError("");
+    setTyping(false);
+    try {
+      const handle = await startLiveVoice({
+        audio,
+        language: language === "हिन्दी" ? "hi" : "en",
+        aborted: () => run.current !== id,
+        onPhase: (next) => {
+          if (run.current === id) setPhase(next);
+        },
+        onError: (message) => {
+          if (run.current === id) setError(message);
+        },
+        attach: (stop) => {
+          if (run.current !== id) {
+            stop();
+            return;
+          }
+          stopRef.current = stop;
+        },
+        onPartial: (chunk) => {
+          if (run.current !== id) return;
+          partialRef.current = chunk;
+          setPartial(chunk);
+        },
+        onCommitted: (chunk) => {
+          if (run.current !== id) return;
+          partialRef.current = "";
+          const next = [textRef.current, chunk].filter(Boolean).join(" ");
+          textRef.current = next;
+          setPartial("");
+          setText(next);
+        },
+      });
+      if (run.current !== id) {
+        handle.stop();
+        return;
+      }
+      stopRef.current = handle.stop;
+    } catch (err) {
+      if (run.current !== id) return;
+      stopRef.current?.();
+      stopRef.current = null;
+      liveRef.current = false;
+      setLive(false);
+      setPhase("off");
+      setError(err instanceof Error ? err.message : "Voice could not start.");
+    }
+  }
+
+  function close() {
+    turnOff();
+    screen.current?.close();
+  }
+
+  async function review() {
+    turnOff();
+    setError("");
+    setFilling(true);
+    const result = await fillComplaintFromTranscript(shown);
+    setFilling(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    screen.current?.close();
+    onReview(result.fields);
+  }
+
   return (
     <>
-      <button onClick={() => screen.current?.showModal()}>
-        Try voice support
-      </button>
-      <dialog
-        className="voiceScreen"
-        ref={screen}
-        aria-labelledby="voice-title"
-        onClose={end}
-      >
+      <button onClick={() => screen.current?.showModal()}>Try voice support</button>
+      <dialog className="voiceScreen" ref={screen} aria-labelledby="voice-title" onClose={turnOff}>
         <div className="studio">
           <div className="voiceTop">
             <strong id="voice-title">PAYMATE.AI Voice Support</strong>
-            <button
-              aria-label="Close voice support"
-              onClick={() => screen.current?.close()}
-            >
+            <button aria-label="Close voice support" onClick={close}>
               ×
             </button>
           </div>
           <div className="voiceStage">
-            <div
-              aria-hidden="true"
-              className={"voiceOrb " + (playing && !muted ? "pulsing" : "")}
+            <button
+              type="button"
+              className={"voiceOrb" + (live ? " pulsing" : " quiet")}
+              aria-pressed={live}
+              aria-label={live ? "Turn microphone and speaker off" : "Turn microphone and speaker on"}
+              onClick={() => void toggleOrb()}
             />
             <h2 aria-live="polite">
-              {muted
-                ? "Microphone muted"
+              {filling
+                ? "Filling the form…"
                 : {
-                    Ready: "Tell us what happened",
-                    Listening: "Listening to your complaint…",
-                    Processing: "Finding complaint details…",
-                    Speaking: "Agent speaking…",
-                    Ended: "Review your complaint details",
+                    off: "Click the orb",
+                    connecting: "Starting microphone and speaker…",
+                    speaking: "Speaking…",
+                    listening: "Listening…",
                   }[phase]}
             </h2>
             <p>
-              {phase === "Speaking"
-                ? "“Please check the details before continuing.”"
-                : "Interactive demo · Simulated audio and transcript"}
+              {live
+                ? "Click the orb again to turn the microphone and speaker off."
+                : "Click the orb to turn the microphone and speaker on. Order ID and transaction ID stay blank."}
             </p>
           </div>
           <section className="transcript">
             <div className="voiceTop">
               <h3>Live transcript</h3>
               <select
-                aria-label="Demo language"
-                disabled={playing}
+                aria-label="Language"
+                disabled={live}
                 value={language}
-                onChange={(e) =>
-                  setLanguage(e.target.value as keyof typeof samples)
-                }
+                onChange={(e) => setLanguage(e.target.value as keyof typeof samples)}
               >
                 {Object.keys(samples).map((v) => (
                   <option key={v}>{v}</option>
@@ -112,58 +196,35 @@ export default function VoicePreview({
                 aria-label="Complaint transcript"
                 placeholder="Describe your payment issue…"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                  textRef.current = e.target.value;
+                  setText(e.target.value);
+                }}
               />
             ) : (
-              <p aria-live="polite">
-                {text || "Play a sample conversation or type your complaint."}
-              </p>
+              <p aria-live="polite">{shown || "Click the orb and speak, or type your complaint."}</p>
             )}
-            <div className="voiceTags">
-              {Object.entries(draft)
-                .filter(([k]) => k !== "Description")
-                .map(([k, v]) => (
-                  <span key={k}>
-                    {k} · {v}
-                  </span>
-                ))}
-            </div>
+            {error && <p className="voiceError">{error}</p>}
             <div className="voiceControls">
-              {playing ? (
-                <>
-                  <button aria-pressed={muted} onClick={() => setMuted(!muted)}>
-                    {muted ? "Resume demo" : "Mute demo"}
-                  </button>
-                  <button onClick={end}>End conversation</button>
-                </>
-              ) : (
-                <>
-                  {!text.trim() && (
-                    <button
-                      onClick={() => {
-                        setLine(0);
-                        setTyping(false);
-                        setPhase("Listening");
-                      }}
-                    >
-                      Play sample
-                    </button>
-                  )}
-                  {!typing && (
-                    <button onClick={() => setTyping(true)}>
-                      {text ? "Edit transcript" : "Type instead"}
-                    </button>
-                  )}
-                </>
+              {!live && !shown.trim() && (
+                <button
+                  onClick={() => {
+                    const sample = samples[language].join(" ");
+                    partialRef.current = "";
+                    textRef.current = sample;
+                    setPartial("");
+                    setTyping(false);
+                    setText(sample);
+                  }}
+                >
+                  Use sample text
+                </button>
               )}
-              <button
-                disabled={!text.trim() || playing}
-                onClick={() => {
-                  screen.current?.close();
-                  onReview(draft);
-                }}
-              >
-                Review complaint details →
+              {!live && !typing && (
+                <button onClick={() => setTyping(true)}>{text ? "Edit transcript" : "Type instead"}</button>
+              )}
+              <button disabled={!shown.trim() || filling} onClick={() => void review()}>
+                {filling ? "Filling the form…" : "Review complaint details →"}
               </button>
             </div>
           </section>

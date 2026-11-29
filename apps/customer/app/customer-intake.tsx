@@ -1,13 +1,14 @@
-﻿"use client";
+"use client";
+
 import { useRef } from "react";
+import type { VoiceFillFields } from "../lib/complaint-form";
 import Intake from "./intake";
 import VoicePreview from "./voice-preview";
-import type { Draft } from "./voice-draft";
+
 export default function CustomerIntake() {
-  const apply = useRef<((draft: Draft) => void) | null>(null);
+  const apply = useRef<((draft: VoiceFillFields) => void) | null>(null);
   return (
     <>
-      {" "}
       <section className="intro">
         <h1>
           Report a<br />

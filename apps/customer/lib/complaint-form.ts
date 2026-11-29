@@ -37,6 +37,10 @@ export const COMPLAINT_TYPES_BY_CATEGORY: Record<
   other: ["general_inquiry", "other"],
 };
 
+export const COMPLAINT_TYPES = [
+  ...new Set(COMPLAINT_CATEGORIES.flatMap((category) => [...COMPLAINT_TYPES_BY_CATEGORY[category]])),
+] as const;
+
 export const PAYMENT_GATEWAYS = [
   "razorpay",
   "payu",
@@ -113,8 +117,9 @@ export const voiceFillJsonSchema = {
     },
     complaintType: {
       type: ["string", "null"],
+      enum: [...COMPLAINT_TYPES, null],
       description:
-        "Specific complaint type; must match an option under the chosen category",
+        "Specific complaint type; must be one of the options for the chosen complaintCategory, or null",
     },
     merchantOrPlatform: {
       type: ["string", "null"],
