@@ -43,6 +43,7 @@ export default function Intake({
   const [summary, setSummary] = useState<[string, string][]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [caseResult,setCaseResult]=useState({id:"",message:""});
   const [emailWarning, setEmailWarning] = useState(false);
   const [receiptNote, setReceiptNote] = useState("");
   const [readingReceipt, setReadingReceipt] = useState(false);
@@ -181,11 +182,14 @@ export default function Intake({
       const result = (await response.json().catch(() => null)) as {
         error?: string;
         emailSent?: boolean;
+        id?: string;
+        investigation?: {message:string};
       } | null;
       if (!response.ok) {
         setSaveError(result?.error ?? "Could not save the complaint.");
         return;
       }
+      setCaseResult({id:result?.id??"",message:result?.investigation?.message??""});
       setEmailWarning(result?.emailSent === false);
       confirmation.current?.showModal();
     } catch {
@@ -447,7 +451,9 @@ export default function Intake({
         aria-labelledby="success-title"
       >
         <span aria-hidden="true">✓</span>
-        <h2 id="success-title">Complaint completed successfully</h2>
+        <h2 id="success-title">Complaint received</h2>
+        <p>{caseResult.message}</p>
+        <small>Case reference · {caseResult.id}</small>
         <p>
           {emailWarning
             ? "We saved your complaint. The confirmation email could not be sent."

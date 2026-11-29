@@ -35,7 +35,8 @@ export const FORM_FILL_SAMPLE = {
 } as const;
 
 const categoryHelp = COMPLAINT_CATEGORIES.map(
-  (category) => `${category}: ${COMPLAINT_TYPES_BY_CATEGORY[category].join(", ")}`,
+  (category) =>
+    `${category}: ${COMPLAINT_TYPES_BY_CATEGORY[category].join(", ")}`,
 ).join("\n");
 
 export const openApiDocument = {
@@ -62,14 +63,76 @@ export const openApiDocument = {
   tags: [
     {
       name: "Voice session",
-      description: "Start a session. Text mode is the cheap test. Voice mode speaks, then returns a live transcription token.",
+      description:
+        "Start a session. Text mode is the cheap test. Voice mode speaks, then returns a live transcription token.",
     },
     {
       name: "Form fill",
-      description: "Turn a transcript into form JSON. Requires the grant from the voice session.",
+      description:
+        "Turn a transcript into form JSON. Requires the grant from the voice session.",
     },
   ],
   paths: {
+    "/api/agent/reviews": {
+      get: {
+        summary: "Operator review queue",
+        security: [{ operatorToken: [] }],
+        parameters: [
+          {
+            in: "query",
+            name: "caseId",
+            schema: { type: "string", format: "uuid" },
+          },
+          {
+            in: "query",
+            name: "limit",
+            schema: { type: "integer", minimum: 1, maximum: 100 },
+          },
+        ],
+        responses: {
+          "200": { description: "Saved investigation records" },
+          "401": { description: "Operator credentials required" },
+        },
+      },
+    },
+    "/api/agent/replay": {
+      get: {
+        security: [],
+        summary: "Get simulation and tool JSON schemas",
+        responses: {
+          "200": { description: "Strict tool input and result contracts" },
+        },
+      },
+      post: {
+        security: [],
+        summary: "Replay one isolated policy scenario",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                required: ["scenario"],
+                properties: {
+                  scenario: {
+                    type: "string",
+                    pattern: "^PM-(00[1-9]|01[0-9]|02[0-8])$",
+                  },
+                },
+              },
+              example: { scenario: "PM-001" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Policy decision and verified mock tool trace",
+          },
+          "400": { description: "Invalid scenario request" },
+        },
+      },
+    },
     "/api/voice/session": {
       post: {
         tags: ["Voice session"],
@@ -83,12 +146,14 @@ export const openApiDocument = {
               examples: {
                 text: {
                   summary: "Sample to send first (no ElevenLabs call)",
-                  description: "Returns greeting text and formFillGrant. Use this grant on POST /api/form-fill.",
+                  description:
+                    "Returns greeting text and formFillGrant. Use this grant on POST /api/form-fill.",
                   value: VOICE_SESSION_TEXT_SAMPLE,
                 },
                 voice: {
                   summary: "Live voice (speaks the greeting)",
-                  description: "Also returns greetingAudioBase64, a single-use speech-to-text token, and formFillGrant.",
+                  description:
+                    "Also returns greetingAudioBase64, a single-use speech-to-text token, and formFillGrant.",
                   value: VOICE_SESSION_VOICE_SAMPLE,
                 },
               },
@@ -130,7 +195,8 @@ export const openApiDocument = {
         operationId: "getFormFillMetadata",
         responses: {
           "200": {
-            description: "Field metadata. The extraction schema stays on the server.",
+            description:
+              "Field metadata. The extraction schema stays on the server.",
           },
           "401": { $ref: "#/components/responses/Error" },
           "429": { $ref: "#/components/responses/Error" },
@@ -146,7 +212,8 @@ export const openApiDocument = {
             name: "x-form-fill-grant",
             in: "header",
             required: true,
-            description: "formFillGrant from POST /api/voice/session. It lasts 15 minutes.",
+            description:
+              "formFillGrant from POST /api/voice/session. It lasts 15 minutes.",
             schema: { type: "string" },
             example: "paste-formFillGrant-from-voice-session",
           },
@@ -169,7 +236,8 @@ export const openApiDocument = {
         },
         responses: {
           "200": {
-            description: "Extracted fields. Order ID and transaction ID are omitted.",
+            description:
+              "Extracted fields. Order ID and transaction ID are omitted.",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/FormFillResponse" },
@@ -197,11 +265,17 @@ export const openApiDocument = {
   },
   components: {
     securitySchemes: {
+      operatorToken: {
+        type: "http",
+        scheme: "bearer",
+        description: "Server operator credential (CRON_SECRET).",
+      },
       bearerAuth: {
         type: "http",
         scheme: "bearer",
         bearerFormat: "VOICE_API_SECRET",
-        description: "Paste VOICE_API_SECRET from .env.local. Swagger adds the Bearer prefix.",
+        description:
+          "Paste VOICE_API_SECRET from .env.local. Swagger adds the Bearer prefix.",
       },
     },
     responses: {
@@ -228,7 +302,8 @@ export const openApiDocument = {
           mode: {
             type: "string",
             enum: ["voice", "text"],
-            description: "text skips ElevenLabs and only returns a grant. voice speaks the greeting and returns a microphone token.",
+            description:
+              "text skips ElevenLabs and only returns a grant. voice speaks the greeting and returns a microphone token.",
           },
         },
         example: VOICE_SESSION_TEXT_SAMPLE,
@@ -240,11 +315,19 @@ export const openApiDocument = {
           greeting: { type: "string" },
           greetingAudioError: {
             type: "string",
-            description: "Present when the greeting could not be spoken. The microphone token is still returned.",
+            description:
+              "Present when the greeting could not be spoken. The microphone token is still returned.",
           },
-          greetingAudioBase64: { type: "string", description: "Present for mode voice. MP3 audio of the greeting." },
+          greetingAudioBase64: {
+            type: "string",
+            description: "Present for mode voice. MP3 audio of the greeting.",
+          },
           greetingAudioContentType: { type: "string", example: "audio/mpeg" },
-          token: { type: "string", description: "Single-use ElevenLabs speech-to-text token. Present for mode voice." },
+          token: {
+            type: "string",
+            description:
+              "Single-use ElevenLabs speech-to-text token. Present for mode voice.",
+          },
           modelId: { type: "string", example: "scribe_v2_realtime" },
           websocketUrl: {
             type: "string",
@@ -254,7 +337,12 @@ export const openApiDocument = {
           formFillGrant: { type: "string" },
           formFillGrantExpiresInSeconds: { type: "integer", example: 900 },
         },
-        required: ["mode", "greeting", "formFillGrant", "formFillGrantExpiresInSeconds"],
+        required: [
+          "mode",
+          "greeting",
+          "formFillGrant",
+          "formFillGrantExpiresInSeconds",
+        ],
       },
       FormFillRequest: {
         type: "object",
@@ -279,7 +367,10 @@ export const openApiDocument = {
               fullName: { type: "string" },
               email: { type: "string", format: "email" },
               mobileNumber: { type: "string" },
-              complaintCategory: { type: "string", enum: [...COMPLAINT_CATEGORIES] },
+              complaintCategory: {
+                type: "string",
+                enum: [...COMPLAINT_CATEGORIES],
+              },
               complaintType: { type: "string" },
               merchantOrPlatform: { type: "string" },
               paymentGateway: { type: "string", enum: [...PAYMENT_GATEWAYS] },

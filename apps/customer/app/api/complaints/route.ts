@@ -65,10 +65,11 @@ export async function POST(request: Request) {
   }
 
   const id = randomUUID();
+  let investigation: Awaited<ReturnType<typeof insertComplaint>>;
   let screenshotKey: string | null = null;
   try {
     screenshotKey = await uploadComplaintScreenshot(id, parsed.value.screenshotName, bytes, contentType);
-    await insertComplaint(id, parsed.value, screenshotKey);
+    investigation = await insertComplaint(id, parsed.value, screenshotKey);
   } catch (err) {
     if (screenshotKey) {
       try {
@@ -83,10 +84,10 @@ export async function POST(request: Request) {
 
   let emailSent = true;
   try {
-    await sendComplaintReceived(parsed.value.email, parsed.value.fullName, id);
+    await sendComplaintReceived(parsed.value.email, parsed.value.fullName, id, investigation.message);
   } catch (err) {
     emailSent = false;
     console.error("[complaints] mail", err instanceof Error ? err.message : "send failed");
   }
-  return noStore({ id, emailSent }, 201);
+  return noStore({ id, emailSent, investigation: {state:investigation.state,message:investigation.message} }, 201);
 }

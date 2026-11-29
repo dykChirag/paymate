@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import { loadRootEnv } from "./load-root-env";
 
-export async function sendComplaintReceived(to: string, name: string, complaintId: string): Promise<void> {
+export async function sendComplaintReceived(to: string, name: string, complaintId: string, nextStep?:string): Promise<void> {
   loadRootEnv();
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
@@ -27,7 +27,7 @@ export async function sendComplaintReceived(to: string, name: string, complaintI
     text: [
       `Hi ${name},`,
       "",
-      "We got your complaint. We will act fast.",
+      nextStep ?? "We received your complaint.",
       "",
       `Reference: ${complaintId}`,
       "",

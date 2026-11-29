@@ -58,6 +58,7 @@ export default function Home() {
         <button popoverTarget="guide" className="navLink">
           How it works
         </button>
+        <Link href="/agent-lab">Policy lab</Link>
         <Link href="/docs">API docs</Link>
       </header>
       <main id="home">
