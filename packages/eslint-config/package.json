@@ -1,0 +1,12 @@
+{
+  "name": "@paymate/eslint-config",
+  "private": true,
+  "version": "0.0.0",
+  "exports": "./index.mjs",
+  "dependencies": {
+    "eslint-config-next": "^16.4.6"
+  },
+  "peerDependencies": {
+    "eslint": "^9"
+  }
+}

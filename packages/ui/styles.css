@@ -1,0 +1,10 @@
+:root { --primary:#052e70; --accent:#00bdf1; --secondary:#51d1f6; --light:#adeafc; --background:#fafafa; --surface:#fff; --border:#d9d9d9; --text:#000; --muted:#526576; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--background); color:var(--text); font:1rem/1.55 Inter,system-ui,sans-serif; }
+header,nav,main { padding:1rem clamp(1rem,5vw,5rem); }
+header { display:flex; align-items:center; gap:1rem; background:var(--primary); color:white; }
+header strong { letter-spacing:.04em; }
+nav { display:flex; flex-wrap:wrap; gap:1.5rem; background:white; border-bottom:1px solid var(--border); }
+a,h1 { color:var(--primary); }
+p { color:var(--muted); }
+:focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
