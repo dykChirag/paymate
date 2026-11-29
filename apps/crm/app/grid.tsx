@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 import { useState } from "react";
-import { Badge, Person } from "./workspace";
+import { Badge, Person, Icon } from "./workspace";
 export type Row = Record<string, string>;
 export function exportRows(rows: Row[], cols: string[]) {
   const quote = (s: string) =>
@@ -93,7 +93,10 @@ export default function Grid({
           aria-expanded={panel === "Filters"}
           onClick={() => setPanel(panel === "Filters" ? "" : "Filters")}
         >
-          Filters {Object.values(f).filter(Boolean).length || ""}
+          <Icon d="M3 6h18 M6 12h12 M9 18h6"/> Filters
+          {Object.values(f).filter(Boolean).length > 0 && (
+            <span className="filterBadge">{Object.values(f).filter(Boolean).length}</span>
+          )}
         </button>
         <button onClick={() => setPanel(panel === "Columns" ? "" : "Columns")}>
           Columns
@@ -176,7 +179,7 @@ export default function Grid({
           ))}
         </div>
       )}
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Scrollable records table">
         <table>
           <thead>
             <tr>

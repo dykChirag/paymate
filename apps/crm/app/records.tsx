@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import {LoadingSurface} from "./presentation";
+import { useEffect, useState, startTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import Grid, { type Row } from "./grid";
 import Details, { type Kind, Fields } from "./details";
@@ -52,7 +53,7 @@ export default function Records({ kind }: { kind: Kind }) {
     Complaint | UserRecord | ActionRecord | ActivityRecord
   >(resources[kind], poll);
   useEffect(() => {
-    if (caseParam) setId(caseParam);
+    if (caseParam) startTransition(() => setId(caseParam));
   }, [caseParam]);
   const complaints = (kind === "complaint" ? rows || [] : []) as Complaint[];
   const users = (kind === "customer" ? rows || [] : []) as UserRecord[];
@@ -216,7 +217,7 @@ export default function Records({ kind }: { kind: Kind }) {
           <p>{titles[kind][1]}</p>
         </div>
       </div>
-      {loading && <p className="empty">Loading records…</p>}
+      {loading && <LoadingSurface label="Loading records"/>}
       {error && (
         <p className="empty">
           {error} <button onClick={reload}>Retry</button>
