@@ -66,13 +66,23 @@ export async function POST(request: Request) {
     (!process.env.ELEVENLABS_API_KEY?.trim() || !getVoiceId())
   ) {
     return NextResponse.json(
-      { error: "Voice API is not configured" },
+      { error: "ELEVENLABS_API_KEY or ELEVENLABS_VOICE_ID is not set" },
       { status: 503, headers },
     );
   }
 
   try {
-    const speech = mode === "voice" ? await synthesizeSpeech(VOICE_SESSION_GREETING) : null;
+    let speech: Awaited<ReturnType<typeof synthesizeSpeech>> | null = null;
+    let greetingAudioError: string | null = null;
+    if (mode === "voice") {
+      try {
+        speech = await synthesizeSpeech(VOICE_SESSION_GREETING);
+      } catch (err) {
+        greetingAudioError =
+          err instanceof Error ? err.message : "Could not speak the greeting";
+        console.error("[voice-session] greeting", greetingAudioError);
+      }
+    }
     const scribe = mode === "voice" ? await createRealtimeScribeToken() : null;
     const grant = issueFormFillGrant();
 
@@ -80,6 +90,7 @@ export async function POST(request: Request) {
       {
         mode,
         greeting: VOICE_SESSION_GREETING,
+        ...(greetingAudioError ? { greetingAudioError } : {}),
         ...(speech
           ? {
               greetingAudioBase64: speech.audioBase64,

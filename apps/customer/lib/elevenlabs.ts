@@ -9,6 +9,35 @@
 
 const ALLOWED_MODELS = new Set(["scribe_v2_realtime", "scribe_v3_live"]);
 
+export class ElevenLabsRequestError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+
+  constructor(message: string, status: number, code: string | null = null) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function elevenLabsError(response: Response, fallback: string): Promise<ElevenLabsRequestError> {
+  let message = fallback;
+  let code: string | null = null;
+  try {
+    const body = (await response.json()) as {
+      detail?: { message?: string; code?: string } | string;
+    };
+    if (typeof body.detail === "string") message = body.detail;
+    else if (body.detail?.message) {
+      message = body.detail.message;
+      code = body.detail.code ?? null;
+    }
+  } catch {
+    message = fallback;
+  }
+  return new ElevenLabsRequestError(message, response.status, code);
+}
+
 export function getSttModel(): string {
   const model = process.env.ELEVENLABS_STT_MODEL?.trim() || "scribe_v2_realtime";
   return ALLOWED_MODELS.has(model) ? model : "scribe_v2_realtime";
@@ -37,7 +66,7 @@ export async function createRealtimeScribeToken(): Promise<{
 
   if (!response.ok) {
     console.error("[elevenlabs] token request failed", response.status);
-    throw new Error("ElevenLabs token request failed");
+    throw await elevenLabsError(response, "ElevenLabs token request failed");
   }
 
   const body = (await response.json()) as { token?: unknown };
@@ -84,7 +113,7 @@ export async function synthesizeSpeech(text: string): Promise<{
 
   if (!response.ok) {
     console.error("[elevenlabs] speech request failed", response.status);
-    throw new Error("ElevenLabs speech request failed");
+    throw await elevenLabsError(response, "ElevenLabs speech request failed");
   }
 
   const audio = Buffer.from(await response.arrayBuffer());

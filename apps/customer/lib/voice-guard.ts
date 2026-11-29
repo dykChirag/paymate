@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { loadRootEnv } from "./load-root-env";
 
 /**
  * Gate for the voice session and form-fill routes.
@@ -58,9 +59,10 @@ export type VoiceGuardResult =
   | { ok: false; status: 401 | 429 | 503; error: string; retryAfter?: number };
 
 export function guardVoiceApi(request: Request, scope: string): VoiceGuardResult {
+  loadRootEnv();
   const secret = process.env.VOICE_API_SECRET?.trim();
   if (!secret) {
-    return { ok: false, status: 503, error: "Voice API is not configured" };
+    return { ok: false, status: 503, error: "VOICE_API_SECRET is not set" };
   }
 
   const ip = clientIp(request);
