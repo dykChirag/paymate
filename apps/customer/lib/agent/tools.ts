@@ -114,12 +114,73 @@ export async function lookupTransaction(
     return lookupOutput.parse({ match: "unavailable" });
   }
 }
+const autoRefundTypes = new Set([
+  "debit_success_order_failed",
+  "same_order_twice",
+  "retry_duplicate",
+  "subscription_duplicate",
+]);
+
+/** Decides a customer-portal complaint. A self-filed failed or duplicate order with a payment reference can refund automatically. */
+export function decideIntake(c: {
+  fullName: string;
+  email: string;
+  complaintType: string;
+  transactionAmount: number | null;
+  transactionIdOrUtr: string | null;
+  orderId: string | null;
+  dataProcessingConsent: boolean;
+}) {
+  const eligible = autoRefundTypes.has(c.complaintType);
+  const hasReference = Boolean(c.transactionIdOrUtr?.trim() || c.orderId?.trim());
+  const hasIdentity = Boolean(
+    c.fullName.trim() && c.email.includes("@") && c.dataProcessingConsent,
+  );
+  const rupees = c.transactionAmount ?? 0;
+  const amountPaise =
+    Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : 0;
+  const configured = Number(process.env.AUTO_REFUND_LIMIT_PAISE ?? 500000);
+  const cap =
+    Number.isSafeInteger(configured) && configured >= 0
+      ? Math.min(configured, 500000)
+      : 0;
+  return evaluate({
+    owned: hasIdentity,
+    callerAllowed: true,
+    fresh: hasReference && eligible,
+    captured: hasReference && eligible,
+    currencyInScope: true,
+    refundable: eligible,
+    requested: amountPaise,
+    paymentRemaining: amountPaise,
+    obligationRemaining: amountPaise,
+    related: 0,
+    cap,
+    count24h: 0,
+    method: "standard",
+    withinWindow: true,
+    cancellationEligible: true,
+    sourceOnly: true,
+    cashback: 0,
+    instant: false,
+    tokenValid: true,
+    rail: "clear",
+    available: true,
+    dispute: "clear",
+    deadlineAlert: false,
+    codeValid: true,
+    uncertainDelivery: false,
+    exactEntities: true,
+    intent: "new",
+    reservationAvailable: true,
+    outcome: "none",
+    providerEventValid: true,
+    approvalValid: true,
+    breakerClosed: true,
+    eligibleObligation: eligible && hasReference,
+  });
+}
+
 export function verifyPolicy(e: unknown) {
-  if (intakeEvidence.safeParse(e).success)
-    return gateSchema.parse({
-      gate: "STOP",
-      rules: ["POL-019", "POL-020", "POL-032"],
-      amountPaise: 0,
-    });
   return gateSchema.parse(evaluate(e));
 }

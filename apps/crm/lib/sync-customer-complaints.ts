@@ -168,6 +168,7 @@ export async function syncCustomerComplaints() {
       throw error;
     }
   });
+  await investigatePendingIntakes();
 }
 
 async function publish(tx: TransactionSql, item: ReturnType<typeof toCrmCase>) {

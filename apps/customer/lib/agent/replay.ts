@@ -42,9 +42,7 @@ export function fixture(id: string): Evidence {
       ? Math.min(configured, 500000)
       : 0;
   return {
-    authenticated: ["Logged-In Verified", "OTP Verified"].includes(s.auth),
     owned: s.auth !== "Spoofed / Mismatched",
-    otpFailures: id === "PM-012" ? 3 : 0,
     callerAllowed: id !== "PM-014",
     fresh: true,
     captured:

@@ -53,18 +53,23 @@ function policyFrom(complaint: Complaint) {
 function PolicyDecision({ complaint }: { complaint: Complaint }) {
   const decision = policyFrom(complaint);
   if (!decision) return null;
+  const solved = decision.gate === "AUTO" && complaint.status === "Resolved";
   const heading =
     decision.gate === "STOP"
       ? "Refund blocked"
-      : decision.gate === "AUTO"
-        ? "Automatic refund allowed"
-        : "Waiting for approval";
+      : solved
+        ? "Refund completed"
+        : decision.gate === "AUTO"
+          ? "Automatic refund allowed"
+          : "Waiting for approval";
   const lead =
     decision.gate === "STOP"
       ? "Paymate AI stopped the refund under these rules."
-      : decision.gate === "AUTO"
-        ? "Paymate AI can complete this refund under these rules."
-        : "Paymate AI is waiting for a person under these rules.";
+      : solved
+        ? "Paymate AI refunded the original payment and closed this case."
+        : decision.gate === "AUTO"
+          ? "Paymate AI can complete this refund under these rules."
+          : "Paymate AI is waiting for a person under these rules.";
   return (
     <>
       <h3>{heading}</h3>

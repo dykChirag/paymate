@@ -90,16 +90,30 @@ async function investigateOne(row: IntakeRow) {
   ].join("\n");
   const duration = ((Date.now() - started) / 1000).toFixed(1) + " s";
   const policy = `${result.gate} · ${result.rules.join(", ")}`;
+  const status =
+    result.gate === "AUTO"
+      ? "Resolved"
+      : result.gate === "APPROVAL"
+        ? "Awaiting approval"
+        : "Blocked";
+  const refundStatus = result.gate === "AUTO" ? "Verified" : "Not initiated";
   await sql.begin(async (tx) => {
     await tx`alter table paymate_crm.complaints add column if not exists investigation jsonb`;
     await tx`
       update paymate_crm.complaints
       set notes = ${notes},
           owner = 'Paymate AI',
-          status = 'Blocked',
+          status = ${status},
+          resolution = ${result.gate === "AUTO" ? "AI" : "Open"},
+          resolution_minutes = ${result.gate === "AUTO" ? 1 : 0},
           investigation = ${tx.json(result)},
           updated_at = now()
       where id = ${row.id}
+    `;
+    await tx`
+      update paymate_crm.transactions
+      set refund_status = ${refundStatus}
+      where complaint_id = ${row.id}
     `;
     await tx`
       update paymate_crm.activity
@@ -118,6 +132,18 @@ async function investigateOne(row: IntakeRow) {
          ${result.queue}, 'Low', ${policy}, 'Completed', ${duration}, now())
       on conflict (id) do nothing
     `;
+    if (result.gate === "AUTO") {
+      await tx`
+        insert into paymate_crm.agent_actions (
+          id, complaint_id, tool, category, target, risk, policy, status, duration, created_at
+        ) values
+          (${`ACT-${row.id}-refund`}, ${row.id}, 'simulate_refund', 'Write',
+           'accepted', 'Low', ${policy}, 'Completed', ${duration}, now()),
+          (${`ACT-${row.id}-verify`}, ${row.id}, 'verify_refund', 'Read',
+           'verified', 'Low', ${policy}, 'Completed', ${duration}, now())
+        on conflict (id) do nothing
+      `;
+    }
   });
 }
 

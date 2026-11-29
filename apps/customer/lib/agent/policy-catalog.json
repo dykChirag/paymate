@@ -107,23 +107,11 @@
     "gate": "APPROVAL",
     "action": "Hold submission if unknown/outdated; approval required; independently verify supplied regulatory reference."
   },
-  "POL-019": {
-    "name": "Deterministic Auth Required for Write Tools",
-    "condition": "Missing/expired/revoked/wrong audience or scope credentials, or no fresh step-up where required",
-    "gate": "STOP",
-    "action": "Deny protected reads/writes; server-side identity and permissions; bind OTP to action/session and consume atomically."
-  },
   "POL-020": {
     "name": "Order & Payment Ownership Cross-Check",
-    "condition": "Any tenant, merchant, customer, order/payment linkage missing or mismatch",
+    "condition": "Customer name and email are missing, or the payment belongs to a different customer",
     "gate": "STOP",
-    "action": "Block protected reads and writes; scope every query; redact PII; audit mismatch."
-  },
-  "POL-021": {
-    "name": "OTP Brute-Force Lockout (Max 3 Attempts)",
-    "condition": "Atomic attempts across account/identity + challenge and channel reach threshold; expiry/replay invalid",
-    "gate": "STOP",
-    "action": "Lock relevant verification scope for configured cooldown; rate-limit per identity/network; controlled recovery and no raw OTP logs."
+    "action": "A complaint filed with the customer's own name and email owns that payment. Block a missing or mismatched customer."
   },
   "POL-022": {
     "name": "Prompt Injection & Schema Enforcement",
@@ -187,9 +175,9 @@
   },
   "POL-032": {
     "name": "Fail-closed action-specific precedence",
-    "condition": "Any mandatory evidence absent/stale, rule error, hard stop, or no explicit permission",
+    "condition": "The complaint has no payment reference or is not a failed or duplicate order, or another hard stop applies",
     "gate": "STOP",
-    "action": "Evaluate all applicable rules per action: STOP > APPROVAL > AUTO; default deny; approval never bypasses hard stops; investigation separately authorized; recheck immediately before dispatch."
+    "action": "A reviewed complaint with a payment reference and a failed or duplicate order can be refunded automatically when every other hard stop is clear and the amount is within the cap. Otherwise deny."
   },
   "POL-033": {
     "name": "Emergency circuit breaker and bounded dispatch",

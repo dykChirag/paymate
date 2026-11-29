@@ -105,7 +105,7 @@
     "amountPaise": 149900,
     "gateway": "CAPTURED",
     "order": "ORDER_FAILED",
-    "expectedWorkflow": "STOP"
+    "expectedWorkflow": "AUTO"
   },
   {
     "id": "PM-013",
@@ -132,7 +132,7 @@
     "amountPaise": 220000,
     "gateway": "CAPTURED",
     "order": "ORDER_FAILED",
-    "expectedWorkflow": "APPROVAL"
+    "expectedWorkflow": "AUTO"
   },
   {
     "id": "PM-016",

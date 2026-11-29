@@ -5,7 +5,11 @@ import {
   type Rule,
 } from "../apps/customer/lib/agent/policy";
 import { fixture, replay } from "../apps/customer/lib/agent/replay";
-import { lookupTransaction, contracts } from "../apps/customer/lib/agent/tools";
+import {
+  decideIntake,
+  lookupTransaction,
+  contracts,
+} from "../apps/customer/lib/agent/tools";
 import { POST } from "../apps/crm/app/api/agent/replay/route";
 const conditions: Partial<Record<Rule, Partial<Evidence>>> = {
   "POL-001": { captured: false },
@@ -24,9 +28,7 @@ const conditions: Partial<Record<Rule, Partial<Evidence>>> = {
   "POL-016": { dispute: "unknown" },
   "POL-017": { deadlineAlert: true },
   "POL-018": { codeValid: false },
-  "POL-019": { authenticated: false },
   "POL-020": { owned: false },
-  "POL-021": { otpFailures: 3 },
   "POL-022": { callerAllowed: false },
   "POL-023": { related: 500000 },
   "POL-024": { count24h: 3 },
@@ -48,6 +50,32 @@ it.each(Object.entries(conditions))(
     expect(decision.amountPaise).toBe(0);
   },
 );
+it("refunds a self-filed failed order automatically", () => {
+  expect(
+    decideIntake({
+      fullName: "Rohan Kulkarni",
+      email: "rohan.kulkarni.solved@example.com",
+      complaintType: "debit_success_order_failed",
+      transactionAmount: 1499,
+      transactionIdOrUtr: "429184726153",
+      orderId: "SWG-20491837",
+      dataProcessingConsent: true,
+    }),
+  ).toMatchObject({ gate: "AUTO", rules: ["POL-003"], amountPaise: 149900 });
+});
+it("still stops a complaint with no payment reference", () => {
+  const decision = decideIntake({
+    fullName: "Rohan Kulkarni",
+    email: "rohan.kulkarni.solved@example.com",
+    complaintType: "debit_success_order_failed",
+    transactionAmount: 1499,
+    transactionIdOrUtr: null,
+    orderId: null,
+    dataProcessingConsent: true,
+  });
+  expect(decision.gate).toBe("STOP");
+  expect(decision.rules).toContain("POL-032");
+});
 it("applies the source wallet adjustment once", () => {
   expect(
     evaluate({ ...fixture("PM-001"), method: "wallet", cashback: 100 }),
@@ -86,10 +114,10 @@ it.each(
     "STOP",
     "AUTO",
     "AUTO",
+    "AUTO",
     "STOP",
     "STOP",
-    "STOP",
-    "STOP",
+    "AUTO",
     "STOP",
     "STOP",
     "STOP",

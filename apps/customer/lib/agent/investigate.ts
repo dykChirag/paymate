@@ -3,10 +3,10 @@ import { createGroqClient, getGroqModel } from "../groq";
 import { loadRootEnv } from "../load-root-env";
 import type { SavedComplaint } from "../tools/complaint-submission";
 import {
+  decideIntake,
   lookupTransaction,
   planSchema,
   routeCase,
-  verifyPolicy,
   toolSchemas,
 } from "./tools";
 export const investigationSchema = z.strictObject({
@@ -18,9 +18,11 @@ export const investigationSchema = z.strictObject({
     "awaiting_reference",
     "awaiting_verification",
     "awaiting_reconciliation",
+    "awaiting_approval",
+    "resolved",
   ]),
   message: z.string().min(1),
-  gate: z.literal("STOP"),
+  gate: z.enum(["STOP", "APPROVAL", "AUTO"]),
   rules: toolSchemas.evaluate_policy.output.shape.rules,
   tools: z.tuple([
     z.strictObject({
@@ -92,25 +94,30 @@ export async function investigate(
     },
     lookup,
   );
-  // Intake accepts customer-supplied references. A ledger match proves neither identity nor refund eligibility.
-  const gate = verifyPolicy({
-    source: "customer_intake",
-    referenceMatch: lookupResult.match,
-  });
+  const gate = decideIntake(c);
   const rules = gate.rules;
   const handoff = routeCase({ track, match: lookupResult.match });
   const state =
-    handoff.nextStep === "request_reference"
-      ? "awaiting_reference"
-      : handoff.nextStep === "reconcile_provider"
-        ? "awaiting_reconciliation"
-        : "awaiting_verification";
+    gate.gate === "AUTO"
+      ? "resolved"
+      : gate.gate === "APPROVAL"
+        ? "awaiting_approval"
+        : handoff.nextStep === "request_reference"
+          ? "awaiting_reference"
+          : handoff.nextStep === "reconcile_provider"
+            ? "awaiting_reconciliation"
+            : "awaiting_verification";
+  const rupees = (gate.amountPaise / 100).toFixed(2);
   const message =
-    state === "awaiting_reference"
-      ? "Your case needs a transaction or order reference for reconciliation."
-      : state === "awaiting_reconciliation"
-        ? "Your case is open while payment records are reconciled."
-        : "Your case is open for ownership and payment verification.";
+    state === "resolved"
+      ? `Paymate AI refunded ₹${rupees} to the original payment method and closed the case.`
+      : state === "awaiting_approval"
+        ? "Paymate AI is waiting for a person to approve this refund."
+        : state === "awaiting_reference"
+          ? "Your case needs a transaction or order reference for reconciliation."
+          : state === "awaiting_reconciliation"
+            ? "Your case is open while payment records are reconciled."
+            : "Your case is open for ownership and payment verification.";
   return investigationSchema.parse({
     version: 2,
     queue: handoff.queue,

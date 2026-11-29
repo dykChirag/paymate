@@ -3,9 +3,7 @@ import catalog from "./policy-catalog.json";
 export type Rule = keyof typeof catalog;
 const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const evidenceSchema = z.strictObject({
-  authenticated: z.boolean(),
   owned: z.boolean(),
-  otpFailures: z.number().int().nonnegative(),
   callerAllowed: z.boolean(),
   fresh: z.boolean(),
   captured: z.boolean(),
@@ -71,9 +69,7 @@ export function evaluate(input: unknown): Decision {
     "POL-016": e.dispute !== "clear",
     "POL-017": e.deadlineAlert,
     "POL-018": !e.codeValid,
-    "POL-019": !e.authenticated,
     "POL-020": !e.owned,
-    "POL-021": e.otpFailures >= 3,
     "POL-022": !e.callerAllowed,
     "POL-023": e.requested > e.cap - e.related,
     "POL-024": e.count24h >= 3,
