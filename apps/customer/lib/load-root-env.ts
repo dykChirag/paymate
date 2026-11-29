@@ -9,7 +9,8 @@ let loaded = false;
  * Existing variables are left unchanged.
  */
 export function loadRootEnv(): void {
-  if (loaded || process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (loaded && process.env.SMTP_HOST && process.env.DATABASE_URL && process.env.AWS_ACCESS_KEY_ID) return;
   loaded = true;
 
   const candidates = [

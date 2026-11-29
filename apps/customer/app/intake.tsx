@@ -1,42 +1,24 @@
-﻿"use client";
+"use client";
 
-import type { Draft } from "./voice-draft";
+import {
+  COMPLAINT_CATEGORIES,
+  COMPLAINT_TYPES_BY_CATEGORY,
+  PAYMENT_GATEWAYS,
+  PAYMENT_METHODS,
+  type ComplaintCategory,
+  type VoiceFillFields,
+} from "../lib/complaint-form";
+import {
+  CATEGORY_LABELS,
+  displayFieldValue,
+  FIELD_LABELS,
+  GATEWAY_LABELS,
+  METHOD_LABELS,
+  TYPE_LABELS,
+} from "./form-labels";
 import { flushSync } from "react-dom";
 import { type RefObject, useImperativeHandle, useRef, useState } from "react";
 
-const common = [
-  "Failed transaction",
-  "Pending payment",
-  "Duplicate payment",
-  "Refund not received",
-];
-const categories: Record<string, string[]> = {
-  "Banking and UPI": [...common, "Unauthorized transaction report"],
-  "Online shopping": [
-    ...common,
-    "Payment deducted but order failed",
-    "Cancelled order refund",
-  ],
-  "Food delivery": [
-    ...common,
-    "Payment deducted but order failed",
-    "Cancelled order refund",
-  ],
-  "Travel and booking": [
-    ...common,
-    "Payment deducted but order failed",
-    "Cancelled order refund",
-  ],
-  "Recharge and bill payments": [
-    ...common,
-    "Payment deducted but order failed",
-  ],
-  Subscriptions: [...common, "Unauthorized transaction report"],
-  "Other payment-related issues": [
-    ...common,
-    "Unauthorized transaction report",
-  ],
-};
 const titles = [
   "Contact & complaint",
   "Payment details",
@@ -44,41 +26,125 @@ const titles = [
   "Review complaint",
 ];
 
+function isCategory(value: string | null): value is ComplaintCategory {
+  return (
+    !!value && (COMPLAINT_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
 export default function Intake({
   applyRef,
 }: {
-  applyRef: RefObject<((draft: Draft) => void) | null>;
+  applyRef: RefObject<((draft: VoiceFillFields) => void) | null>;
 }) {
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState("");
+  const [filledNotice, setFilledNotice] = useState(false);
   const [summary, setSummary] = useState<[string, string][]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [emailWarning, setEmailWarning] = useState(false);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const screenshot = useRef<File | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useImperativeHandle(
     applyRef,
     () => (draft) => {
-      const proposed = draft["Complaint category"];
+      const nextCategory = category || (isCategory(draft.complaintCategory) ? draft.complaintCategory : "");
       flushSync(() => {
-        if (!category && proposed && categories[proposed])
-          setCategory(proposed);
+        if (!category && nextCategory) setCategory(nextCategory);
+        setFilledNotice(true);
         setStep(0);
       });
-      for (const [name, value] of Object.entries(draft)) {
-        if (name === "Complaint category") continue;
+      const typeOptions = isCategory(nextCategory)
+        ? COMPLAINT_TYPES_BY_CATEGORY[nextCategory]
+        : [];
+      const values: Record<string, string> = {};
+      if (draft.fullName) values.fullName = draft.fullName;
+      if (draft.email) values.email = draft.email;
+      if (draft.mobileNumber) values.mobileNumber = draft.mobileNumber;
+      if (
+        draft.complaintType &&
+        (typeOptions as readonly string[]).includes(draft.complaintType)
+      ) {
+        values.complaintType = draft.complaintType;
+      }
+      if (draft.merchantOrPlatform) values.merchantOrPlatform = draft.merchantOrPlatform;
+      if (
+        draft.paymentGateway &&
+        (PAYMENT_GATEWAYS as readonly string[]).includes(draft.paymentGateway)
+      ) {
+        values.paymentGateway = draft.paymentGateway;
+      }
+      if (
+        draft.paymentMethod &&
+        (PAYMENT_METHODS as readonly string[]).includes(draft.paymentMethod)
+      ) {
+        values.paymentMethod = draft.paymentMethod;
+      }
+      if (
+        typeof draft.transactionAmount === "number" &&
+        Number.isFinite(draft.transactionAmount)
+      ) {
+        values.transactionAmount = String(draft.transactionAmount);
+      }
+      if (draft.transactionDate && /^\d{4}-\d{2}-\d{2}$/.test(draft.transactionDate)) {
+        values.transactionDate = draft.transactionDate;
+      }
+      if (draft.complaintDescription) values.complaintDescription = draft.complaintDescription;
+      for (const [name, value] of Object.entries(values)) {
         const field = form.current?.elements.namedItem(name);
         if (
           (field instanceof HTMLInputElement ||
             field instanceof HTMLSelectElement ||
             field instanceof HTMLTextAreaElement) &&
           !field.value
-        )
+        ) {
           field.value = value;
+        }
+      }
+      if (draft.dataProcessingConsent === true) {
+        const box = form.current?.elements.namedItem("dataProcessingConsent");
+        if (box instanceof HTMLInputElement && !box.checked) box.checked = true;
       }
       title.current?.focus();
     },
     [category],
   );
+  async function saveComplaint() {
+    if (!screenshot.current) {
+      setSaveError("Choose a payment screenshot.");
+      return;
+    }
+    setSaveError("");
+    setSaving(true);
+    try {
+      const body = new FormData();
+      for (const [key, value] of summary) {
+        if (key !== "screenshotName") body.append(key, value);
+      }
+      body.append("screenshot", screenshot.current);
+      const response = await fetch("/api/complaints", {
+        method: "POST",
+        body,
+      });
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        emailSent?: boolean;
+      } | null;
+      if (!response.ok) {
+        setSaveError(result?.error ?? "Could not save the complaint.");
+        return;
+      }
+      setEmailWarning(result?.emailSent === false);
+      confirmation.current?.showModal();
+    } catch {
+      setSaveError("Could not save the complaint.");
+    } finally {
+      setSaving(false);
+    }
+  }
   function navigate(next: number) {
     setStep(next);
     requestAnimationFrame(() => title.current?.focus());
@@ -96,12 +162,18 @@ export default function Intake({
       <h2 ref={title} tabIndex={-1} id="formTitle">
         {step === 0 ? "File a complaint" : titles[step]}
       </h2>
+      {filledNotice && step < 3 && (
+        <p className="filledNote">
+          Filled from your description. Enter the order ID and transaction ID
+          yourself.
+        </p>
+      )}
       <form
         ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           if (step === 3) {
-            confirmation.current?.showModal();
+            void saveComplaint();
             return;
           }
           if (step === 2) {
@@ -120,7 +192,7 @@ export default function Intake({
           <label>
             Full name
             <input
-              name="Full name"
+              name="fullName"
               required
               autoComplete="name"
               placeholder="Enter your full name"
@@ -129,7 +201,7 @@ export default function Intake({
           <label>
             Email address
             <input
-              name="Email address"
+              name="email"
               type="email"
               required
               autoComplete="email"
@@ -139,7 +211,7 @@ export default function Intake({
           <label>
             Mobile number <em>(optional)</em>
             <input
-              name="Mobile number"
+              name="mobileNumber"
               type="tel"
               autoComplete="tel"
               placeholder="+91"
@@ -148,14 +220,16 @@ export default function Intake({
           <label>
             Complaint category
             <select
-              name="Complaint category"
+              name="complaintCategory"
               value={category}
               required
               onChange={(e) => setCategory(e.target.value)}
             >
               <option value="">Select category</option>
-              {Object.keys(categories).map((v) => (
-                <option key={v}>{v}</option>
+              {COMPLAINT_CATEGORIES.map((value) => (
+                <option key={value} value={value}>
+                  {CATEGORY_LABELS[value]}
+                </option>
               ))}
             </select>
           </label>
@@ -163,18 +237,19 @@ export default function Intake({
             Complaint type
             <select
               key={category}
-              name="Complaint type"
+              name="complaintType"
               defaultValue=""
               disabled={!category}
               required
             >
               <option value="">Select complaint type</option>
-              {[
-                ...(categories[category] ?? []),
-                "Other payment-related complaint",
-              ].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
+              {(isCategory(category) ? COMPLAINT_TYPES_BY_CATEGORY[category] : []).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {TYPE_LABELS[value] ?? value}
+                  </option>
+                ),
+              )}
             </select>
           </label>
         </fieldset>
@@ -184,7 +259,7 @@ export default function Intake({
             Merchant or platform
             <input
               list="merchants"
-              name="Merchant or platform"
+              name="merchantOrPlatform"
               placeholder="Search or enter a merchant"
             />
           </label>
@@ -193,43 +268,44 @@ export default function Intake({
               <option key={v}>{v}</option>
             ))}
           </datalist>
-          {Object.entries({
-            "Payment gateway": ["Razorpay", "Paytm", "Cashfree", "Other"],
-            "Payment method": [
-              "UPI",
-              "Credit card",
-              "Debit card",
-              "Net banking",
-              "Wallet",
-              "Other",
-            ],
-          }).map(([name, values]) => (
-            <label key={name}>
-              {name}
-              <select name={name}>
-                <option value="">Select an option</option>
-                {values.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-          ))}
+          <label>
+            Payment gateway
+            <select name="paymentGateway">
+              <option value="">Select an option</option>
+              {PAYMENT_GATEWAYS.map((value) => (
+                <option key={value} value={value}>
+                  {GATEWAY_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Payment method
+            <select name="paymentMethod">
+              <option value="">Select an option</option>
+              {PAYMENT_METHODS.map((value) => (
+                <option key={value} value={value}>
+                  {METHOD_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="pair">
             <label>
               Transaction ID / UTR
-              <input name="Transaction ID / UTR" />
+              <input name="transactionIdOrUtr" />
             </label>
             <label>
               Order ID
-              <input name="Order ID" />
+              <input name="orderId" />
             </label>
             <label>
               Amount (₹)
-              <input name="Amount (INR)" type="number" min=".01" step=".01" />
+              <input name="transactionAmount" type="number" min=".01" step=".01" />
             </label>
             <label>
               Transaction date
-              <input name="Transaction date" type="date" />
+              <input name="transactionDate" type="date" />
             </label>
           </div>
         </fieldset>
@@ -237,7 +313,7 @@ export default function Intake({
           <label>
             Complaint description
             <textarea
-              name="Description"
+              name="complaintDescription"
               required
               rows={4}
               placeholder="Describe what happened"
@@ -247,11 +323,12 @@ export default function Intake({
             Payment screenshot <em>(required)</em>
             <input
               type="file"
-              name="Payment screenshot"
+              name="screenshotName"
               required
               accept="image/*"
               onChange={({ currentTarget }) => {
-                const file = currentTarget.files?.[0];
+                const file = currentTarget.files?.[0] ?? null;
+                screenshot.current = file;
                 currentTarget.setCustomValidity(
                   file && !file.type.startsWith("image/")
                     ? "Choose an image of your payment."
@@ -263,8 +340,8 @@ export default function Intake({
           <label className="consent">
             <input
               type="checkbox"
-              name="Data processing consent"
-              value="Given"
+              name="dataProcessingConsent"
+              value="yes"
               required
             />
             I consent to the processing of these details for my complaint.
@@ -272,12 +349,13 @@ export default function Intake({
         </fieldset>
         {step === 3 && (
           <>
-            <p>Review your details before completing this demo complaint.</p>
+            <p>Review your details. Completing this saves the complaint and emails you.</p>
+            {saveError && <p className="saveError">{saveError}</p>}
             <dl>
               {summary.map(([key, value], i) => (
                 <div key={i}>
-                  <dt>{key}</dt>
-                  <dd>{value}</dd>
+                  <dt>{FIELD_LABELS[key] ?? key}</dt>
+                  <dd>{displayFieldValue(key, value)}</dd>
                 </div>
               ))}
             </dl>
@@ -290,8 +368,8 @@ export default function Intake({
             </button>
           )}
           {step === 3 && (
-            <button className="primary" type="submit">
-              Complete complaint
+            <button className="primary" type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Complete complaint"}
             </button>
           )}
           {step < 3 && (
@@ -309,8 +387,9 @@ export default function Intake({
         <span aria-hidden="true">✓</span>
         <h2 id="success-title">Complaint completed successfully</h2>
         <p>
-          Your demo complaint is complete. The details and screenshot stay in
-          this tab.
+          {emailWarning
+            ? "We saved your complaint. The confirmation email could not be sent."
+            : "We got your complaint. We will act fast. A confirmation is on its way to your email."}
         </p>
         <button
           className="primary"
